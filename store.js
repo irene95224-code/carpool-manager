@@ -1106,6 +1106,19 @@
       this.emit();
     }
 
+    markItemAllArrived(itemName) {
+      const targets = this.state.supplies.filter((s) => s.itemName === itemName && s.status !== "已到貨");
+      if (targets.length === 0) return 0;
+      this.snapshotForUndo();
+      targets.forEach((s) => {
+        s.status = "已到貨";
+      });
+      this.persist();
+      this.scheduleAutoPush();
+      this.emit();
+      return targets.length;
+    }
+
     addOrder(data) {
       const itemName = String(data.itemName || "").trim();
       const buyer = String(data.buyer || "").trim();

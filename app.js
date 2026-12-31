@@ -26,6 +26,7 @@
     orderShip: "all",
     syncPreview: "dj", // dj | dj_buyers | bb
     syncPreviewSearch: "",
+    remindersOpen: false,
     activeDrawerItem: null,
   };
 
@@ -97,6 +98,16 @@
   function statusBadge(st) {
     if (!st || st === "-") return `<span class="badge badge-dash">-</span>`;
     return `<span class="badge badge-${esc(st)}">${esc(st)}</span>`;
+  }
+
+  function getNextSupplyStatus(status) {
+    const idx = SUPPLY_STATUSES.indexOf(status);
+    if (idx < 0 || idx >= SUPPLY_STATUSES.length - 1) return null;
+    return SUPPLY_STATUSES[idx + 1];
+  }
+
+  function shortSupplyStage(status) {
+    return status === "已申請在路上" ? "在路上" : status;
   }
 
   function supBadge(st) {
@@ -1061,18 +1072,24 @@
 
       <section>
         <div class="drawer-section-head">
-          <h3 class="drawer-section-title">🚚 貨源批次（${st.supplies.length} 筆・點一下改狀態）</h3>
-          <button class="btn btn-soft btn-sm" id="drAddSupBtn">＋ 新增進貨</button>
+          <h3 class="drawer-section-title">🚚 貨源批次（${st.supplies.length} 筆）</h3>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${st.pendingSupplies.length > 0 ? `<button class="btn btn-success btn-sm" id="drAllArrivedBtn">✅ 全部已到貨</button>` : ""}
+            <button class="btn btn-soft btn-sm" id="drAddSupBtn">＋ 新增進貨</button>
+          </div>
         </div>
-        ${st.supplies.length === 0 ? `<div class="field-hint">尚未新增任何貨源批次</div>` : st.supplies.map((s) => `
+        ${st.supplies.length === 0 ? `<div class="field-hint">尚未新增任何貨源批次</div>` : st.supplies.map((s) => {
+          const nextSt = getNextSupplyStatus(s.status);
+          return `
           <div class="drawer-item-row">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
               <div>
                 <strong>${esc(s.supplier)}</strong> · <span class="tabular"><b>${s.qty}</b> 張</span>
                 ${s.rmbPrice ? `<span class="field-hint">· ${s.rmbPrice} RMB</span>` : ""}
                 ${s.note ? `<div class="field-hint">${esc(s.note)}</div>` : ""}
               </div>
-              <div style="display:flex;gap:4px;">
+              <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                ${nextSt ? `<button class="btn btn-soft btn-sm" data-adv-sup="${esc(s.id)}" data-adv-st="${esc(nextSt)}">→ ${esc(shortSupplyStage(nextSt))}</button>` : ""}
                 ${s.qty > 1 ? `<button class="btn btn-secondary btn-sm" data-split-sup="${esc(s.id)}">✂️ 拆批</button>` : ""}
                 <button class="btn btn-icon btn-sm" data-del-sup="${esc(s.id)}" title="刪除此批">🗑</button>
               </div>
@@ -1083,7 +1100,8 @@
               `).join("")}
             </div>
           </div>
-        `).join("")}
+        `;
+        }).join("")}
       </section>
 
       <section>
@@ -1136,8 +1154,23 @@
 
     drawerSub.querySelector("#drEditItemBtn").onclick = () => openEditItemModal(st.item);
     drawerBody.querySelector("#drAddSupBtn").onclick = () => openAddSupplyModal(st.item.name);
+    const drAllBtn = drawerBody.querySelector("#drAllArrivedBtn");
+    if (drAllBtn) {
+      drAllBtn.onclick = () => {
+        const cnt = store.markItemAllArrived(st.item.name);
+        if (cnt > 0) showToast(`已將 ${cnt} 批標記為「已到貨」`, { undoable: true });
+      };
+    }
     drawerBody.querySelector("#drAddOrdBtn").onclick = () => openAddOrderModal(st.item.name);
     drawerBody.querySelector("#drBatchOrdBtn").onclick = () => openBatchOrdersModal(st.item.name);
+
+    drawerBody.querySelectorAll("[data-adv-sup]").forEach((btn) => {
+      btn.onclick = () => {
+        const nextSt = btn.dataset.advSt;
+        store.updateSupply(btn.dataset.advSup, { status: nextSt });
+        showToast(`貨源進度已推進為「${nextSt}」`, { undoable: true });
+      };
+    });
 
     drawerBody.querySelectorAll("[data-sup-id]").forEach((btn) => {
       btn.onclick = () => {
@@ -1254,7 +1287,7 @@
     const selfTotalArr = isSelfView ? filtered.reduce((acc, st) => acc + st.selfArrivedQty, 0) : 0;
 
     root.innerHTML = `
-      <div class="section-banner">
+      <div class="section-banner overview-top-banner">
         <div class="section-banner-left">
           <span class="section-banner-en">Overview</span>
           <span class="section-banner-zh">拼車總覽</span>
@@ -1290,40 +1323,53 @@
       </section>
 
       ${(unpaid.length > 0 || atSellerList.length > 0) ? `
-        <div class="group-label">REMINDERS · 待處理提醒</div>
-        <section class="quick-strip">
-          <div class="panel">
-            <div class="panel-header">
-              <h2 class="panel-title">${svgIcon("alert")}<span>未付追款提醒</span></h2>
-              <button class="btn btn-secondary btn-sm" data-go-ship="unpaid">查看全部</button>
-            </div>
-            ${unpaid.length === 0 ? `<div class="empty-state" style="padding:18px;">✨ 目前沒有未付欠款</div>` : unpaid.slice(0, 4).map((o) => `
-              <div class="quick-row">
-                <div class="quick-row-main">
-                  <div class="quick-row-title">${esc(o.buyer)} · ${esc(o.itemName)}</div>
-                  <div class="quick-row-sub">${esc(o.channel)} · ${o.missingAmount ? `<span style="color:var(--danger-fg);font-weight:700;">⚠ 待補金額</span>` : `待收 $${o.effectiveDue}`}</div>
-                </div>
-                <button class="btn btn-success btn-sm" data-quick-paid="${esc(o.id)}">已收款</button>
+        <div class="reminders-section ${ui.remindersOpen ? "is-open" : ""}">
+          <div class="group-label reminders-desktop-label">REMINDERS · 待處理提醒</div>
+          <button type="button" class="reminders-toggle" id="remindersToggleBtn" aria-expanded="${ui.remindersOpen ? "true" : "false"}">
+            <span class="reminders-toggle-left">
+              <span class="reminders-dot" aria-hidden="true"></span>
+              <span>待處理提醒</span>
+              <span class="reminders-chips">
+                ${unpaid.length > 0 ? `<span class="reminders-pill pink">未付 ${unpaid.length}</span>` : ""}
+                ${atSellerList.length > 0 ? `<span class="reminders-pill blue">待申請 ${atSellerList.length}</span>` : ""}
+              </span>
+            </span>
+            <span class="reminders-chev" aria-hidden="true">${ui.remindersOpen ? "▴" : "▾"}</span>
+          </button>
+          <section class="quick-strip">
+            <div class="panel">
+              <div class="panel-header">
+                <h2 class="panel-title">${svgIcon("alert")}<span>未付追款提醒</span></h2>
+                <button class="btn btn-secondary btn-sm" data-go-ship="unpaid">查看全部</button>
               </div>
-            `).join("")}
-          </div>
+              ${unpaid.length === 0 ? `<div class="empty-state" style="padding:18px;">✨ 目前沒有未付欠款</div>` : unpaid.slice(0, 4).map((o) => `
+                <div class="quick-row">
+                  <div class="quick-row-main">
+                    <div class="quick-row-title">${esc(o.buyer)} · ${esc(o.itemName)}</div>
+                    <div class="quick-row-sub">${esc(o.channel)} · ${o.missingAmount ? `<span style="color:var(--danger-fg);font-weight:700;">⚠ 待補金額</span>` : `待收 $${o.effectiveDue}`}</div>
+                  </div>
+                  <button class="btn btn-success btn-sm" data-quick-paid="${esc(o.id)}">已收款</button>
+                </div>
+              `).join("")}
+            </div>
 
-          <div class="panel">
-            <div class="panel-header">
-              <h2 class="panel-title">${svgIcon("truck")}<span>待申請出貨</span></h2>
-              <button class="btn btn-secondary btn-sm" id="quickSellerAllBtn">全部 ${atSellerList.length} 批</button>
-            </div>
-            ${atSellerList.length === 0 ? `<div class="empty-state" style="padding:18px;">沒有待申請的包裹</div>` : atSellerList.slice(0, 4).map((s) => `
-              <div class="quick-row">
-                <div class="quick-row-main">
-                  <div class="quick-row-title">${esc(s.itemName)}</div>
-                  <div class="quick-row-sub">${esc(s.supplier)} · ${s.qty} 張</div>
-                </div>
-                <button class="btn btn-soft btn-sm" data-quick-transit="${esc(s.id)}">已申請寄出</button>
+            <div class="panel">
+              <div class="panel-header">
+                <h2 class="panel-title">${svgIcon("truck")}<span>待申請出貨</span></h2>
+                <button class="btn btn-secondary btn-sm" id="quickSellerAllBtn">全部 ${atSellerList.length} 批</button>
               </div>
-            `).join("")}
-          </div>
-        </section>
+              ${atSellerList.length === 0 ? `<div class="empty-state" style="padding:18px;">沒有待申請的包裹</div>` : atSellerList.slice(0, 4).map((s) => `
+                <div class="quick-row">
+                  <div class="quick-row-main">
+                    <div class="quick-row-title">${esc(s.itemName)}</div>
+                    <div class="quick-row-sub">${esc(s.supplier)} · ${s.qty} 張</div>
+                  </div>
+                  <button class="btn btn-soft btn-sm" data-quick-transit="${esc(s.id)}">已申請寄出</button>
+                </div>
+              `).join("")}
+            </div>
+          </section>
+        </div>
       ` : ""}
 
       <div class="control-deck">
@@ -1576,6 +1622,13 @@
     root.querySelector("#kpiSellerCard").onclick = goSeller;
     const qsBtn = root.querySelector("#quickSellerAllBtn");
     if (qsBtn) qsBtn.onclick = goSeller;
+    const remToggle = root.querySelector("#remindersToggleBtn");
+    if (remToggle) {
+      remToggle.onclick = () => {
+        ui.remindersOpen = !ui.remindersOpen;
+        render();
+      };
+    }
 
     root.querySelectorAll("[data-quick-paid]").forEach((btn) => {
       btn.onclick = () => {
@@ -1619,7 +1672,7 @@
     });
 
     root.innerHTML = `
-      <div class="section-banner">
+      <div class="section-banner overview-top-banner">
         <div class="section-banner-left">
           <span class="section-banner-en">Supply</span>
           <span class="section-banner-zh">貨源明細</span>
@@ -1660,7 +1713,7 @@
                 <th>通路名稱</th>
                 <th class="center">來源</th>
                 <th class="center">張數</th>
-                <th>貨源進度（點一下切換）</th>
+                <th>貨源進度</th>
                 <th class="num">RMB單價</th>
                 <th class="num">成本NT</th>
                 <th>備註</th>
@@ -1671,6 +1724,7 @@
               ${list.length === 0 ? `<tr><td colspan="8" class="empty-state">找不到符合的貨源批次</td></tr>` : list.map((s, idx) => {
                 const isRepeat = idx > 0 && list[idx - 1].itemName === s.itemName;
                 const cost = s.rmbPrice ? Math.round(s.qty * s.rmbPrice * store.getExchangeRate() * 10) / 10 : null;
+                const nextSt = getNextSupplyStatus(s.status);
                 return `
                   <tr class="${s.status === "已到貨" ? "faded" : ""}">
                     <td><button class="${isRepeat ? "repeat-fade" : ""}" style="font-weight:${isRepeat ? 400 : 600};text-align:left;" data-open-item="${esc(s.itemName)}">${esc(s.itemName)}</button></td>
@@ -1687,6 +1741,7 @@
                     <td class="num">${cost ? fmtNum(cost) : ""}</td>
                     <td style="font-size:12px;color:var(--ink-secondary);">${esc(s.note)}</td>
                     <td class="center" style="white-space:nowrap;">
+                      ${nextSt ? `<button class="btn btn-soft btn-sm" data-adv-sup="${esc(s.id)}" data-adv-st="${esc(nextSt)}" title="推進至「${esc(nextSt)}」">→ ${esc(shortSupplyStage(nextSt))}</button>` : ""}
                       ${s.qty > 1 ? `<button class="btn btn-secondary btn-sm" data-split-sup="${esc(s.id)}">✂️</button>` : ""}
                       <button class="btn btn-icon btn-sm" data-del-sup="${esc(s.id)}" title="刪除">🗑</button>
                     </td>
@@ -1699,14 +1754,19 @@
       </div>
 
       <div class="mobile-cards">
-        ${list.length === 0 ? `<div class="panel empty-state">找不到符合的貨源批次</div>` : list.map((s) => `
+        ${list.length === 0 ? `<div class="panel empty-state">找不到符合的貨源批次</div>` : list.map((s) => {
+          const nextSt = getNextSupplyStatus(s.status);
+          return `
           <div class="m-card ${s.status === "已到貨" ? "faded" : ""}">
             <div class="m-card-top">
               <div>
                 <div class="m-card-title" data-open-item="${esc(s.itemName)}" style="cursor:pointer;">${esc(s.itemName)}</div>
                 <div class="field-hint">${esc(s.supplier)} · <b>${s.qty}</b> 張${s.rmbPrice ? ` · ${s.rmbPrice} RMB` : ""}${s.note ? ` · ${esc(s.note)}` : ""}</div>
               </div>
-              ${s.qty > 1 ? `<button class="btn btn-secondary btn-sm" data-split-sup="${esc(s.id)}">✂️ 拆批</button>` : ""}
+              <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
+                ${nextSt ? `<button class="btn btn-soft btn-sm" data-adv-sup="${esc(s.id)}" data-adv-st="${esc(nextSt)}">→ ${esc(shortSupplyStage(nextSt))}</button>` : ""}
+                ${s.qty > 1 ? `<button class="btn btn-secondary btn-sm" data-split-sup="${esc(s.id)}">✂️ 拆批</button>` : ""}
+              </div>
             </div>
             <div class="status-pills">
               ${SUPPLY_STATUSES.map((lbl) => `
@@ -1714,7 +1774,8 @@
               `).join("")}
             </div>
           </div>
-        `).join("")}
+        `;
+        }).join("")}
       </div>
     `;
 
@@ -1731,6 +1792,13 @@
       btn.onclick = () => {
         store.updateSupply(btn.dataset.supId, { status: btn.dataset.supSt });
         showToast(`進度已改為「${btn.dataset.supSt}」`, { undoable: true });
+      };
+    });
+    root.querySelectorAll("[data-adv-sup]").forEach((btn) => {
+      btn.onclick = () => {
+        const nextSt = btn.dataset.advSt;
+        store.updateSupply(btn.dataset.advSup, { status: nextSt });
+        showToast(`進度已推進為「${nextSt}」`, { undoable: true });
       };
     });
     root.querySelectorAll("[data-split-sup]").forEach((btn) => {
@@ -1864,7 +1932,7 @@
     }
 
     root.innerHTML = `
-      <div class="section-banner">
+      <div class="section-banner overview-top-banner">
         <div class="section-banner-left">
           <span class="section-banner-en">Shipping &amp; Billing</span>
           <span class="section-banner-zh">出貨 &amp; 追款</span>
@@ -1944,7 +2012,7 @@
     });
 
     root.innerHTML = `
-      <div class="section-banner">
+      <div class="section-banner overview-top-banner">
         <div class="section-banner-left">
           <span class="section-banner-en">Orders</span>
           <span class="section-banner-zh">訂單明細</span>
@@ -2122,7 +2190,7 @@
       <div class="auth-gate-wrap">
         <div class="auth-gate-card">
           <div class="auth-gate-head">
-            <div class="auth-gate-icon"><img src="./icon.png?v=18" alt="小哈比車車" /></div>
+            <div class="auth-gate-icon"><img src="./icon.png?v=19" alt="小哈比車車" /></div>
             <h1 class="auth-gate-title">小哈比車車</h1>
             <p class="auth-gate-sub">私人拼車後台</p>
           </div>
@@ -2210,7 +2278,7 @@
     const pkgDefault = store.getPkgFee();
 
     root.innerHTML = `
-      <div class="section-banner">
+      <div class="section-banner overview-top-banner">
         <div class="section-banner-left">
           <span class="section-banner-en">Sync &amp; Archive</span>
           <span class="section-banner-zh">同步 &amp; 存檔</span>
@@ -2556,19 +2624,24 @@
 
     const dot = document.getElementById("syncDot");
     const stxt = document.getElementById("syncStatusText");
+    const chip = document.getElementById("syncStatusChip");
     if (dot && stxt) {
       dot.classList.remove("local", "syncing", "error");
+      let label = "雲端已同步";
       if (!store.isCloudConnected()) {
         dot.classList.add("local");
-        stxt.textContent = "本機離線";
+        label = "本機離線";
       } else if (store.syncStatus === "syncing") {
         dot.classList.add("syncing");
-        stxt.textContent = "同步中...";
+        label = "同步中...";
       } else if (store.syncStatus === "error") {
         dot.classList.add("error");
-        stxt.textContent = "同步失敗";
-      } else {
-        stxt.textContent = "雲端已同步";
+        label = "同步失敗";
+      }
+      stxt.textContent = label;
+      if (chip) {
+        chip.setAttribute("aria-label", label);
+        chip.setAttribute("title", `${label}（點一下同步）`);
       }
     }
 
