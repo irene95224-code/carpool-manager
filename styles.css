@@ -654,6 +654,42 @@ body.auth-locked #syncStatusChip {
   overflow: hidden;
 }
 
+.unified-list-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-deck);
+  box-shadow: var(--shadow-deck);
+  overflow: hidden;
+  margin-bottom: 18px;
+}
+
+.unified-list-panel .control-deck-bottom {
+  border-bottom: 1px solid var(--border-tile);
+}
+
+.unified-list-panel .desktop-table-panel {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  margin: 0;
+  background: transparent;
+}
+
+.unified-list-panel .items-grid-wrap {
+  padding: 14px;
+  background: rgba(244, 249, 253, 0.55);
+}
+
+.unified-list-panel .mobile-cards {
+  padding: 10px;
+  gap: 10px;
+  background: rgba(244, 249, 253, 0.55);
+}
+
+.unified-list-panel .m-card {
+  box-shadow: 0 1px 3px rgba(69, 80, 116, 0.05);
+}
+
 .control-deck-top {
   padding: 12px 16px;
   display: flex;
@@ -2048,7 +2084,7 @@ dialog.modal::backdrop {
     display: none;
   }
 
-  .control-deck {
+  .control-deck, .unified-list-panel {
     border-radius: 18px;
     margin-bottom: 14px;
   }

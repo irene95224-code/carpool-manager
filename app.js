@@ -1321,7 +1321,7 @@
         </button>
       </section>
 
-      <div class="control-deck">
+      <section class="unified-list-panel">
         <div class="control-deck-top">
           <div class="deck-tabs deck-tabs-grid">
             ${[
@@ -1350,18 +1350,9 @@
               <option value="all">所有專輯／分類</option>
               ${existingCats.map((c) => `<option value="${esc(c)}" ${ui.overviewCategory === c ? "selected" : ""}>${esc(c)}</option>`).join("")}
             </select>
-            <span class="field-hint" style="font-weight:600;">顯示 ${filtered.length} / ${allStats.length}</span>
+            <span class="field-hint" style="font-weight:600;">${isSelfView ? `${filtered.length} 項 · ${selfTotalQty} 張（已到 ${selfTotalArr}）` : `${filtered.length} / ${allStats.length} 項`}</span>
           </div>
         </div>
-      </div>
-
-      <div class="section-banner compact">
-        <div class="section-banner-left">
-          <span class="section-banner-en">Items</span>
-          <span class="section-banner-zh">${isSelfView ? (ui.overviewCategory === "all" ? "自留品項" : `${esc(ui.overviewCategory)} 自留品項`) : (ui.overviewCategory === "all" ? "全部通路進度" : `${esc(ui.overviewCategory)} 通路進度`)}</span>
-        </div>
-        <span class="section-banner-meta">${isSelfView ? `${filtered.length} 項 · 共 ${selfTotalQty} 張（已到 ${selfTotalArr}）` : `${filtered.length} 項`}</span>
-      </div>
 
       ${ui.overviewView === "cards" ? `
         <div class="items-grid-wrap">
@@ -1550,6 +1541,7 @@
           `;
         }).join("")}
       </div>
+      </section>
     `;
 
     root.querySelector("#ovAddItemBtn").onclick = openAddItemModal;
@@ -1597,7 +1589,7 @@
     });
 
     root.innerHTML = `
-      <div class="section-banner overview-top-banner">
+      <div class="section-banner">
         <div class="section-banner-left">
           <span class="section-banner-en">Supply</span>
           <span class="section-banner-zh">貨源明細</span>
@@ -1607,7 +1599,7 @@
         </div>
       </div>
 
-      <div class="control-deck">
+      <section class="unified-list-panel">
         <div class="control-deck-top">
           <div class="deck-tabs">
             <button class="filter-pill ${ui.supplyStatus === "all" ? "active" : ""}" data-sup-filter="all">全部 <span class="pill-count">${store.state.supplies.length}</span></button>
@@ -1628,7 +1620,6 @@
             </select>
           </div>
         </div>
-      </div>
 
       <div class="panel desktop-table-panel">
         <div class="table-wrap">
@@ -1702,6 +1693,7 @@
         `;
         }).join("")}
       </div>
+      </section>
     `;
 
     root.querySelector("#supAddBtn").onclick = () => openAddSupplyModal();
@@ -1857,7 +1849,7 @@
     }
 
     root.innerHTML = `
-      <div class="section-banner overview-top-banner">
+      <div class="section-banner">
         <div class="section-banner-left">
           <span class="section-banner-en">Shipping &amp; Billing</span>
           <span class="section-banner-zh">出貨 &amp; 追款</span>
@@ -1937,7 +1929,7 @@
     });
 
     root.innerHTML = `
-      <div class="section-banner overview-top-banner">
+      <div class="section-banner">
         <div class="section-banner-left">
           <span class="section-banner-en">Orders</span>
           <span class="section-banner-zh">訂單明細</span>
@@ -1948,7 +1940,7 @@
         </div>
       </div>
 
-      <div class="control-deck">
+      <section class="unified-list-panel">
         <div class="control-deck-top">
           <div class="search-box">
             <span class="search-icon">${svgIcon("search")}</span>
@@ -1972,7 +1964,6 @@
             </select>
           </div>
         </div>
-      </div>
 
       <div class="panel desktop-table-panel">
         <div class="table-wrap">
@@ -2064,6 +2055,7 @@
           `;
         }).join("")}
       </div>
+      </section>
     `;
 
     root.querySelector("#ordAddBtn").onclick = () => openAddOrderModal();
@@ -2115,7 +2107,7 @@
       <div class="auth-gate-wrap">
         <div class="auth-gate-card">
           <div class="auth-gate-head">
-            <div class="auth-gate-icon"><img src="./icon.png?v=20" alt="小哈比車車" /></div>
+            <div class="auth-gate-icon"><img src="./icon.png?v=21" alt="小哈比車車" /></div>
             <h1 class="auth-gate-title">小哈比車車</h1>
             <p class="auth-gate-sub">私人拼車後台</p>
           </div>
@@ -2203,7 +2195,7 @@
     const pkgDefault = store.getPkgFee();
 
     root.innerHTML = `
-      <div class="section-banner overview-top-banner">
+      <div class="section-banner">
         <div class="section-banner-left">
           <span class="section-banner-en">Sync &amp; Archive</span>
           <span class="section-banner-zh">同步 &amp; 存檔</span>
