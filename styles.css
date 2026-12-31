@@ -1255,6 +1255,64 @@ body.auth-locked #syncStatusChip {
   display: none;
 }
 
+.member-chips-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  border: 1.5px solid var(--border-tile);
+}
+
+.member-chips-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--section-title);
+}
+
+.member-chips-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 118px;
+  overflow-y: auto;
+}
+
+.member-chip {
+  padding: 3px 9px;
+  min-height: 26px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--surface);
+  color: var(--ink-secondary);
+  border: 1px solid var(--border);
+  transition: all 0.12s ease;
+}
+
+.member-chip:hover {
+  border-color: var(--accent-light);
+  color: var(--accent-deep);
+}
+
+.member-chip.active {
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  border-color: var(--accent-border);
+  font-weight: 700;
+}
+
+.member-chip.bb.active {
+  background: var(--mint-bg);
+  color: var(--mint-fg);
+  border-color: var(--mint-border);
+}
+
 .ch-badge-社群 { background: #e6f1fb; color: #0c447c; }
 .ch-badge-冰冰群 { background: #e8f5ee; color: #2b7a52; }
 .ch-badge-koca { background: #f3eef8; color: #6f4ea3; }

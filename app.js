@@ -394,6 +394,173 @@
     });
   }
 
+  function getGroupedBuyers() {
+    const bbSet = new Set();
+    const socSet = new Set();
+    const otherSet = new Set();
+    store.state.orders.forEach((o) => {
+      const name = String(o.buyer || "").trim();
+      if (!name) return;
+      if (o.channel === "冰冰群") bbSet.add(name);
+      else if (o.channel === "社群" || o.channel === "koca") socSet.add(name);
+      else otherSet.add(name);
+    });
+    // Avoid duplicating a buyer who appears in both channels — keep under 冰冰群 first
+    for (const n of bbSet) {
+      socSet.delete(n);
+      otherSet.delete(n);
+    }
+    for (const n of socSet) {
+      otherSet.delete(n);
+    }
+    const sortZh = (arr) => arr.sort((a, b) => a.localeCompare(b, "zh-Hant"));
+    return {
+      bingbing: sortZh(Array.from(bbSet)),
+      social: sortZh(Array.from(socSet)),
+      other: sortZh(Array.from(otherSet)),
+    };
+  }
+
+  function buyerPickerOptionsHtml(selectedBuyer = "") {
+    const g = getGroupedBuyers();
+    const sel = String(selectedBuyer || "").trim();
+    const allKnown = new Set([...g.bingbing, ...g.social, ...g.other]);
+    const isCustom = sel !== "" && !allKnown.has(sel);
+    const opt = (name, ch) =>
+      `<option value="${esc(name)}" ${ch ? `data-ch="${esc(ch)}"` : ""} ${sel === name ? "selected" : ""}>${esc(name)}</option>`;
+    return `
+      <option value="">-- 請選擇成員 --</option>
+      ${g.bingbing.length ? `<optgroup label="🐹 冰冰群">${g.bingbing.map((n) => opt(n, "冰冰群")).join("")}</optgroup>` : ""}
+      ${g.social.length ? `<optgroup label="📣 社群 / koca">${g.social.map((n) => opt(n, "社群")).join("")}</optgroup>` : ""}
+      ${g.other.length ? `<optgroup label="其他">${g.other.map((n) => opt(n, "")).join("")}</optgroup>` : ""}
+      <option value="__new__" ${isCustom ? "selected" : ""}>＋ 手動輸入新成員...</option>
+    `;
+  }
+
+  function wireBuyerPicker(modalBodyEl, { initialBuyer = "", autoSwitchChannel = false } = {}) {
+    const picker = modalBodyEl.querySelector("#buyerPickerSel");
+    const input = modalBodyEl.querySelector("#buyerTextInput");
+    const chSel = modalBodyEl.querySelector('select[name="channel"]');
+    if (!picker || !input) return;
+
+    const applyState = (isInit = false) => {
+      const val = picker.value;
+      if (val === "__new__") {
+        input.hidden = false;
+        input.required = true;
+        if (!isInit) {
+          input.value = "";
+          input.focus();
+        } else {
+          input.value = initialBuyer;
+        }
+      } else if (val === "") {
+        input.hidden = true;
+        input.required = false;
+        input.value = "";
+      } else {
+        input.hidden = true;
+        input.required = false;
+        input.value = val;
+        if (autoSwitchChannel && chSel) {
+          const optEl = picker.options[picker.selectedIndex];
+          const ch = optEl ? optEl.dataset.ch : "";
+          if (ch === "冰冰群" || ch === "社群") {
+            chSel.value = ch;
+            chSel.dispatchEvent(new Event("change"));
+          }
+        }
+      }
+      if (!isInit) {
+        input.dispatchEvent(new Event("input"));
+      }
+    };
+
+    picker.addEventListener("change", () => applyState(false));
+    applyState(true);
+  }
+
+  function wireBatchMemberChips(modalBodyEl) {
+    const box = modalBodyEl.querySelector("#batchMemberChips");
+    const listEl = modalBodyEl.querySelector("#batchChipsList");
+    const toggleAllBtn = modalBodyEl.querySelector("#batchShowAllChipsBtn");
+    const chSel = modalBodyEl.querySelector('select[name="channel"]');
+    const ta = modalBodyEl.querySelector('textarea[name="rawText"]');
+    if (!box || !listEl || !ta || !chSel) return;
+
+    let showAll = false;
+    const grouped = getGroupedBuyers();
+
+    const getLines = () =>
+      String(ta.value || "")
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+
+    const lineMatchesName = (line, name) => {
+      const stripped = line.replace(/[\s\*×xX]+\d+$/, "").trim();
+      return stripped === name;
+    };
+
+    const renderChips = () => {
+      const ch = chSel.value;
+      let items = [];
+      if (showAll) {
+        items = [
+          ...grouped.bingbing.map((n) => ({ name: n, isBb: true })),
+          ...grouped.social.map((n) => ({ name: n, isBb: false })),
+          ...grouped.other.map((n) => ({ name: n, isBb: false })),
+        ];
+      } else if (ch === "冰冰群") {
+        items = grouped.bingbing.map((n) => ({ name: n, isBb: true }));
+      } else if (ch === "社群" || ch === "koca") {
+        items = grouped.social.map((n) => ({ name: n, isBb: false }));
+      } else {
+        items = [...grouped.bingbing.map((n) => ({ name: n, isBb: true })), ...grouped.social.map((n) => ({ name: n, isBb: false }))];
+      }
+
+      if (items.length === 0) {
+        box.hidden = true;
+        return;
+      }
+      box.hidden = false;
+      const currentLines = getLines();
+      listEl.innerHTML = items
+        .map(({ name, isBb }) => {
+          const active = currentLines.some((l) => lineMatchesName(l, name));
+          return `<button type="button" class="member-chip ${isBb ? "bb" : ""} ${active ? "active" : ""}" data-chip-name="${esc(name)}">${esc(name)}</button>`;
+        })
+        .join("");
+
+      listEl.querySelectorAll("[data-chip-name]").forEach((btn) => {
+        btn.onclick = () => {
+          const name = btn.dataset.chipName;
+          const lines = getLines();
+          const idx = lines.findIndex((l) => lineMatchesName(l, name));
+          if (idx >= 0) lines.splice(idx, 1);
+          else lines.push(name);
+          ta.value = lines.join("\n");
+          ta.dispatchEvent(new Event("input"));
+          renderChips();
+        };
+      });
+
+      if (toggleAllBtn) {
+        toggleAllBtn.textContent = showAll ? "只看目前管道" : "顯示全部成員";
+      }
+    };
+
+    chSel.addEventListener("change", renderChips);
+    ta.addEventListener("input", renderChips);
+    if (toggleAllBtn) {
+      toggleAllBtn.onclick = () => {
+        showAll = !showAll;
+        renderChips();
+      };
+    }
+    renderChips();
+  }
+
   function getBingbingBuyers() {
     const set = new Set();
     store.state.orders.forEach((o) => {
@@ -454,7 +621,8 @@
           </div>
           <div class="field">
             <label>車員名稱 *</label>
-            <input name="buyer" required placeholder="例如：藍嵐 / 寒" />
+            <select id="buyerPickerSel" required>${buyerPickerOptionsHtml("")}</select>
+            <input name="buyer" id="buyerTextInput" placeholder="輸入新成員名稱" hidden />
           </div>
         </div>
         <div class="field-row">
@@ -504,6 +672,7 @@
         showToast("已新增喊單", { undoable: true });
       },
     });
+    wireBuyerPicker(modalBody, { initialBuyer: "", autoSwitchChannel: true });
     wireSmartChannelHint(modalBody, 'input[name="buyer"]', false);
   }
 
@@ -524,7 +693,8 @@
           </div>
           <div class="field">
             <label>車員名稱 *</label>
-            <input name="buyer" required value="${esc(ord.buyer)}" />
+            <select id="buyerPickerSel" required>${buyerPickerOptionsHtml(ord.buyer)}</select>
+            <input name="buyer" id="buyerTextInput" value="${esc(ord.buyer)}" placeholder="輸入新成員名稱" hidden />
           </div>
         </div>
         <div class="field-row">
@@ -579,6 +749,7 @@
         showToast("已更新訂單", { undoable: true });
       },
     });
+    wireBuyerPicker(modalBody, { initialBuyer: ord.buyer, autoSwitchChannel: false });
     modalFoot.querySelector("#delOrdBtn").onclick = () => {
       store.deleteOrder(ord.id);
       modal.close();
@@ -616,6 +787,13 @@
           <label>車次 / 規格（選填）</label>
           <input name="spec" placeholder="例如：一車 / 雙卡" />
         </div>
+        <div class="member-chips-box" id="batchMemberChips" hidden>
+          <div class="member-chips-head">
+            <span>點選快速加入成員</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="batchShowAllChipsBtn" style="min-height:24px;padding:2px 8px;font-size:11px;">顯示全部成員</button>
+          </div>
+          <div class="member-chips-list" id="batchChipsList"></div>
+        </div>
         <div class="field">
           <label>車員名單（一行一個；支援「王小明*2」）*</label>
           <textarea name="rawText" required placeholder="藍嵐&#10;陳芊妤&#10;郭乃竹*2"></textarea>
@@ -627,6 +805,7 @@
         showToast(`✨ 已一次建立 ${created.length} 筆喊單`, { undoable: true });
       },
     });
+    wireBatchMemberChips(modalBody);
     wireSmartChannelHint(modalBody, 'textarea[name="rawText"]', true);
   }
 
@@ -1718,7 +1897,7 @@
       <div class="auth-gate-wrap">
         <div class="auth-gate-card">
           <div class="auth-gate-head">
-            <div class="auth-gate-icon"><img src="./icon.png?v=5" alt="小哈比車車" /></div>
+            <div class="auth-gate-icon"><img src="./icon.png?v=6" alt="小哈比車車" /></div>
             <h1 class="auth-gate-title">小哈比車車</h1>
             <p class="auth-gate-sub">私人拼車後台 · 輸入你的 Apps Script 網址與密碼，即時同步 ⭐️✨🌟💫</p>
           </div>
