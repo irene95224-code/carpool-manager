@@ -1627,9 +1627,9 @@
       <div class="auth-gate-wrap">
         <div class="auth-gate-card">
           <div class="auth-gate-head">
-            <div class="auth-gate-icon">🔒</div>
-            <h1 class="auth-gate-title">私人拼車後台</h1>
-            <p class="auth-gate-sub">輸入你的 Apps Script 網址與專屬密碼，即時同步 ⭐️✨🌟💫</p>
+            <div class="auth-gate-icon"><img src="./icon.png?v=4" alt="小哈比車車" /></div>
+            <h1 class="auth-gate-title">小哈比車車</h1>
+            <p class="auth-gate-sub">私人拼車後台 · 輸入你的 Apps Script 網址與密碼，即時同步 ⭐️✨🌟💫</p>
           </div>
           <form class="auth-gate-body" id="authGateForm">
             <div class="field">
@@ -2008,7 +2008,7 @@
       btn.classList.toggle("active", btn.dataset.tab === ui.tab);
     });
     const titles = {
-      overview: "DEAD:ALIVE 拼車",
+      overview: "小哈比車車",
       supply: "貨源明細",
       shipping: "出貨 & 追款",
       orders: "訂單明細",

@@ -6,12 +6,15 @@
   <meta name="theme-color" content="#7ec8e8" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <title>DEAD:ALIVE 拼車管理</title>
+  <meta name="apple-mobile-web-app-title" content="小哈比車車" />
+  <title>小哈比車車</title>
+  <link rel="icon" type="image/png" href="./icon.png?v=4" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=4" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Nunito:wght@400;500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=3" />
+  <link rel="stylesheet" href="./styles.css?v=4" />
 </head>
 <body>
   <div class="app-shell">
@@ -45,12 +48,9 @@
       <div class="sky-header-inner page-bounds">
         <button class="brand-btn" id="brandHomeBtn" data-tab="overview" aria-label="回到總覽">
           <span class="brand-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3l1.9 5.3L19 10.2l-5.1 1.9L12 17.4l-1.9-5.3L5 10.2l5.1-1.9L12 3z"/>
-              <path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/>
-            </svg>
+            <img src="./icon.png?v=4" alt="" class="brand-icon-img" />
           </span>
-          <span class="brand-title">hanbin.carpool</span>
+          <span class="brand-title">小哈比車車</span>
           <span class="brand-tag">DEAD:ALIVE</span>
         </button>
 
@@ -152,7 +152,7 @@
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
   <script src="./seed-data.js"></script>
-  <script src="./store.js?v=3"></script>
-  <script src="./app.js?v=3"></script>
+  <script src="./store.js?v=4"></script>
+  <script src="./app.js?v=4"></script>
 </body>
 </html>

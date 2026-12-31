@@ -273,6 +273,13 @@ a:hover {
   height: 17px;
 }
 
+.brand-icon-img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  display: block;
+}
+
 .brand-title {
   font-size: 16px;
   font-weight: 700;
@@ -447,16 +454,23 @@ a:hover {
 }
 
 .auth-gate-icon {
-  width: 48px;
-  height: 48px;
+  width: 52px;
+  height: 52px;
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.82);
+  background: rgba(255, 255, 255, 0.86);
   border: 1px solid rgba(255, 255, 255, 0.95);
   display: grid;
   place-items: center;
   margin: 0 auto 10px;
   font-size: 22px;
   box-shadow: 0 4px 12px rgba(126, 184, 218, 0.25);
+}
+
+.auth-gate-icon img {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  display: block;
 }
 
 .auth-gate-title {
