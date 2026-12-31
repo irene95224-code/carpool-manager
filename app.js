@@ -1101,7 +1101,7 @@
             dueInfo.source === "manual"
               ? `<span>待收/內退 <b style="color:${dueInfo.amount < 0 ? "var(--refund-fg)" : "var(--warn-fg)"};">${dueInfo.amount}</b></span>`
               : dueInfo.source === "auto"
-              ? `<span>待收 <b style="color:var(--warn-fg);">$${dueInfo.amount}</b> <span class="field-hint">(套價)</span></span>`
+              ? `<span>待收 <b style="color:var(--warn-fg);">$${dueInfo.amount}</b></span>`
               : dueInfo.source === "missing"
               ? `<span style="color:var(--danger-fg);font-weight:700;">⚠ 未填${o.channel === "冰冰群" ? "群組" : "社群"}套價</span>`
               : "";
@@ -1243,7 +1243,7 @@
         <button class="kpi-card red" data-go-ship="unpaid">
           <div class="kpi-label"><span>未付追款</span><span class="kpi-icon-pill">${svgIcon("alert")}</span></div>
           <div class="kpi-value">${unpaid.length} 筆</div>
-          <div class="kpi-meta tabular">${missingUnpaid > 0 ? `已知待收 ${fmtMoney(unpaidAmt, "$0")}（${missingUnpaid} 筆缺套價）` : `待收總計 ${fmtMoney(unpaidAmt, "$0")}`}</div>
+          <div class="kpi-meta tabular">待收總計 ${fmtMoney(unpaidAmt, "$0")}</div>
         </button>
         <button class="kpi-card amber" data-go-ship="bingbing">
           <div class="kpi-label"><span>冰冰群二補</span><span class="kpi-icon-pill">${svgIcon("heart")}</span></div>
@@ -1251,7 +1251,7 @@
           <div class="kpi-meta tabular">已到貨待領 ${bbArr} 件</div>
         </button>
         <button class="kpi-card blue" id="kpiSellerCard">
-          <div class="kpi-label"><span>賣家已收待申請</span><span class="kpi-icon-pill">${svgIcon("truck")}</span></div>
+          <div class="kpi-label"><span>待申請出貨</span><span class="kpi-icon-pill">${svgIcon("truck")}</span></div>
           <div class="kpi-value">${atSellerList.length} 批</div>
           <div class="kpi-meta">點進篩選並申請出貨</div>
         </button>
@@ -1269,7 +1269,7 @@
               <div class="quick-row">
                 <div class="quick-row-main">
                   <div class="quick-row-title">${esc(o.buyer)} · ${esc(o.itemName)}</div>
-                  <div class="quick-row-sub">${esc(o.channel)} · ${o.missingAmount ? `<span style="color:var(--danger-fg);font-weight:700;">⚠ 待補金額（未填${o.channel === "冰冰群" ? "群組" : "社群"}套價）</span>` : o.dueSource === "auto" ? `待收 $${o.effectiveDue}（套價）` : `待收 $${o.effectiveDue}`}</div>
+                  <div class="quick-row-sub">${esc(o.channel)} · ${o.missingAmount ? `<span style="color:var(--danger-fg);font-weight:700;">⚠ 待補金額</span>` : `待收 $${o.effectiveDue}`}</div>
                 </div>
                 <button class="btn btn-success btn-sm" data-quick-paid="${esc(o.id)}">已收款</button>
               </div>
@@ -1278,7 +1278,7 @@
 
           <div class="panel">
             <div class="panel-header">
-              <h2 class="panel-title">${svgIcon("truck")}<span>賣家已收（待申請出貨）</span></h2>
+              <h2 class="panel-title">${svgIcon("truck")}<span>待申請出貨</span></h2>
               <button class="btn btn-secondary btn-sm" id="quickSellerAllBtn">全部 ${atSellerList.length} 批</button>
             </div>
             ${atSellerList.length === 0 ? `<div class="empty-state" style="padding:18px;">沒有待申請的包裹</div>` : atSellerList.slice(0, 4).map((s) => `
@@ -1725,13 +1725,12 @@
         ${unpaidList.length === 0 ? `<div class="panel empty-state">✨ 目前沒有未付欠款！</div>` : `
           <div class="panel">
             ${unpaidList.map((o) => {
-              const priceLabel = o.channel === "冰冰群" ? "群組套價" : "社群套價";
               const amtCtrl =
                 o.dueSource === "auto"
-                  ? `<span style="font-size:12px;font-weight:700;color:var(--warn-fg);">自動 $${o.effectiveDue}</span><span class="field-hint">(${priceLabel})</span><input class="inline-num" type="number" step="1" data-unpaid-amt="${esc(o.id)}" value="" placeholder="${o.effectiveDue}" title="留空即自動套用通路套價；輸入數字可手動覆蓋" />`
+                  ? `<span style="font-size:12px;font-weight:700;color:var(--warn-fg);">待收 $${o.effectiveDue}</span><input class="inline-num" type="number" step="1" data-unpaid-amt="${esc(o.id)}" value="" placeholder="${o.effectiveDue}" />`
                   : o.dueSource === "manual"
                   ? `<label style="font-size:12px;color:var(--ink-secondary);">手動 $</label><input class="inline-num" type="number" step="1" data-unpaid-amt="${esc(o.id)}" value="${o.due}" placeholder="補金額" />`
-                  : `<span style="font-size:12px;color:var(--danger-fg);font-weight:700;">⚠ 缺${priceLabel}</span><input class="inline-num" type="number" step="1" data-unpaid-amt="${esc(o.id)}" value="" placeholder="補金額" style="border-color:var(--danger-fg);background:var(--danger-bg);" />`;
+                  : `<span style="font-size:12px;color:var(--danger-fg);font-weight:700;">⚠ 缺套價</span><input class="inline-num" type="number" step="1" data-unpaid-amt="${esc(o.id)}" value="" placeholder="補金額" style="border-color:var(--danger-fg);background:var(--danger-bg);" />`;
               return `
                 <div class="quick-row" style="padding:13px 16px;flex-wrap:wrap;">
                   <div class="quick-row-main" style="min-width:180px;">
@@ -1897,7 +1896,7 @@
                   dueInfo.source === "manual"
                     ? `<td class="num" style="color:${dueInfo.amount < 0 ? "var(--refund-fg)" : dueInfo.amount > 0 ? "var(--warn-fg)" : ""};font-weight:700;">${dueInfo.amount}</td>`
                     : dueInfo.source === "auto"
-                    ? `<td class="num" style="color:var(--warn-fg);font-weight:700;">$${dueInfo.amount} <span class="field-hint" style="font-weight:400;">套價</span></td>`
+                    ? `<td class="num" style="color:var(--warn-fg);font-weight:700;">$${dueInfo.amount}</td>`
                     : dueInfo.source === "missing"
                     ? `<td class="num"><span style="color:var(--danger-fg);font-weight:700;">⚠缺套價</span></td>`
                     : `<td class="num"></td>`;
@@ -1931,7 +1930,7 @@
             dueInfo.source === "manual"
               ? `<span style="font-weight:700;color:${dueInfo.amount < 0 ? "var(--refund-fg)" : "var(--warn-fg)"};">待收 ${dueInfo.amount}</span>`
               : dueInfo.source === "auto"
-              ? `<span style="font-weight:700;color:var(--warn-fg);">待收 $${dueInfo.amount} (套價)</span>`
+              ? `<span style="font-weight:700;color:var(--warn-fg);">待收 $${dueInfo.amount}</span>`
               : dueInfo.source === "missing"
               ? `<span style="font-weight:700;color:var(--danger-fg);">⚠ 缺套價</span>`
               : "";
@@ -2012,7 +2011,7 @@
       <div class="auth-gate-wrap">
         <div class="auth-gate-card">
           <div class="auth-gate-head">
-            <div class="auth-gate-icon"><img src="./icon.png?v=14" alt="小哈比車車" /></div>
+            <div class="auth-gate-icon"><img src="./icon.png?v=15" alt="小哈比車車" /></div>
             <h1 class="auth-gate-title">小哈比車車</h1>
             <p class="auth-gate-sub">私人拼車後台</p>
           </div>
