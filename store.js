@@ -830,7 +830,26 @@
           });
         }
         const entry = djBuyerMap.get(o.buyer);
-        const label = o.qty > 1 ? `${o.itemName}×${o.qty}` : o.itemName;
+        const base = o.qty > 1 ? `${o.itemName}×${o.qty}` : o.itemName;
+        const tags = [];
+        const specTxt = String(o.spec || "").trim();
+        if (specTxt) tags.push(specTxt);
+        if (o.shipStatus !== "已出貨") {
+          if (o.missingDue) {
+            tags.push(`${o.payStatus || "未付"}・缺套價`);
+          } else if (o.due !== null && o.due !== 0) {
+            if (o.due < 0) {
+              tags.push(`內退$${Math.abs(o.due)}`);
+            } else {
+              const payTag = o.payStatus === "貨付" ? "貨付" : o.payStatus === "未付" ? "未付" : "待收";
+              tags.push(`${payTag}$${o.due}`);
+            }
+          }
+          if (o.erbuTotal > 0) {
+            tags.push(`二補$${o.erbuTotal}`);
+          }
+        }
+        const label = tags.length ? `${base}（${tags.join("・")}）` : base;
         entry.totalQty += o.qty;
 
         if (o.shipStatus === "已出貨") {
