@@ -24,7 +24,8 @@
     orderChannel: "all",
     orderPay: "all",
     orderShip: "all",
-    syncPreview: "dj", // dj | bb
+    syncPreview: "dj", // dj | dj_buyers | dj_orders | bb
+    syncPreviewSearch: "",
     activeDrawerItem: null,
   };
 
@@ -2016,7 +2017,7 @@
       <div class="auth-gate-wrap">
         <div class="auth-gate-card">
           <div class="auth-gate-head">
-            <div class="auth-gate-icon"><img src="./icon.png?v=10" alt="小哈比車車" /></div>
+            <div class="auth-gate-icon"><img src="./icon.png?v=11" alt="小哈比車車" /></div>
             <h1 class="auth-gate-title">小哈比車車</h1>
             <p class="auth-gate-sub">私人拼車後台 · 輸入你的 Apps Script 網址與密碼，即時同步 ⭐️✨🌟💫</p>
           </div>
@@ -2095,6 +2096,20 @@
       ? `⚠️ 同步失敗：${esc(store.lastError || "請檢查網路或密碼")}`
       : `✅ 已連線雲端｜上次同步：${formatSyncTime(store.config.lastSyncAt)}`;
     const hasSheetLinks = store.config.publicCarpoolUrl || store.config.publicBingbingUrl || store.config.privateMasterUrl;
+    const prevQ = ui.syncPreviewSearch.trim().toLowerCase();
+    const filteredDjBuyers = !prevQ
+      ? pub.djBuyers
+      : pub.djBuyers.filter((b) =>
+          [b.buyer, ...b.arrivedItems, ...b.waitingItems, ...b.shippedItems]
+            .some((txt) => String(txt || "").toLowerCase().includes(prevQ))
+        );
+    const filteredDjOrders = !prevQ
+      ? pub.djOrders
+      : pub.djOrders.filter((o) =>
+          [o.itemName, o.buyer, o.spec, o.category]
+            .some((txt) => String(txt || "").toLowerCase().includes(prevQ))
+        );
+    const pkgDefault = store.getPkgFee();
 
     root.innerHTML = `
       <div class="section-banner">
@@ -2184,11 +2199,22 @@
       <div class="panel">
         <div class="panel-header" style="flex-wrap:wrap;">
           <div class="deck-tabs">
-            <button class="filter-pill ${ui.syncPreview === "dj" ? "active" : ""}" data-sync-prev="dj">📣 咚囧漢對外預覽 <span class="pill-count">${pub.djItems.length}</span></button>
-            <button class="filter-pill ${ui.syncPreview === "bb" ? "active" : ""}" data-sync-prev="bb">🐹 冰冰群對外預覽 <span class="pill-count">${pub.bbSummary.length}</span></button>
+            <button class="filter-pill ${ui.syncPreview === "dj" ? "active" : ""}" data-sync-prev="dj">📣 咚囧漢・商品進度 <span class="pill-count">${pub.djItems.length}</span></button>
+            <button class="filter-pill ${ui.syncPreview === "dj_buyers" ? "active" : ""}" data-sync-prev="dj_buyers">💳 咚囧漢・車員核對總覽 <span class="pill-count">${pub.djBuyers.length}</span></button>
+            <button class="filter-pill ${ui.syncPreview === "dj_orders" ? "active" : ""}" data-sync-prev="dj_orders">👥 咚囧漢・逐筆認領明細 <span class="pill-count">${pub.djOrders.length}</span></button>
+            <button class="filter-pill ${ui.syncPreview === "bb" ? "active" : ""}" data-sync-prev="bb">🐹 冰冰群・對外預覽 <span class="pill-count">${pub.bbSummary.length}</span></button>
           </div>
           <button class="btn btn-soft btn-sm" id="copyTsvBtn">${svgIcon("copy")}<span>複製表格（貼進試算表）</span></button>
         </div>
+        ${ui.syncPreview === "dj_buyers" || ui.syncPreview === "dj_orders" ? `
+          <div class="control-deck-bottom" style="border-bottom:1px solid var(--border-tile);">
+            <div class="search-box">
+              <span class="search-icon">${svgIcon("search")}</span>
+              <input id="syncPreviewSearch" type="search" placeholder="搜尋車員或通路核對..." value="${esc(ui.syncPreviewSearch)}" />
+            </div>
+            <span class="field-hint" style="margin:0;">🔒 已自動隱藏成本與獲利｜包手 $${pkgDefault} 出貨一次只收一次，不疊加</span>
+          </div>
+        ` : ""}
         <div class="table-wrap">
           ${ui.syncPreview === "dj" ? `
             <table class="data-table">
@@ -2201,6 +2227,72 @@
                     <td class="center">${statusBadge(r.status)}</td>
                     <td class="center">${r.erbu === "需二補" ? `<span class="erbu-flag">需二補</span>` : `<span style="color:#CBD5E1;">免二補</span>`}</td>
                     <td>${esc(r.category)}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          ` : ui.syncPreview === "dj_buyers" ? `
+            <table class="data-table">
+              <thead><tr><th>車員</th><th>認領品項（買了什麼）</th><th class="center">到貨／未到</th><th class="num">待收／內退</th><th class="num">二補</th><th class="num">包手</th><th class="num">預估應補</th></tr></thead>
+              <tbody>
+                ${filteredDjBuyers.length === 0 ? `
+                  <tr><td colspan="7" class="center" style="color:var(--ink-secondary);padding:20px;">找不到符合「${esc(ui.syncPreviewSearch)}」的車員紀錄</td></tr>
+                ` : filteredDjBuyers.map((b) => {
+                  const itemLines = [];
+                  if (b.arrivedItems.length) itemLines.push(`<div>✅ <strong>已到貨：</strong>${esc(b.arrivedItems.join("、"))}</div>`);
+                  if (b.waitingItems.length) itemLines.push(`<div style="color:var(--ink-secondary);">⏳ 未到貨：${esc(b.waitingItems.join("、"))}</div>`);
+                  if (b.shippedItems.length) itemLines.push(`<div style="color:#94A3B8;">📦 已出貨：${esc(b.shippedItems.join("、"))}</div>`);
+                  const statusSummary = b.activeQty === 0
+                    ? `<span class="badge badge-已出貨">已出清</span>`
+                    : `${b.arrivedQty ? `<strong>已到 ${b.arrivedQty}</strong>` : `<span style="color:var(--ink-secondary);">已到 0</span>`}${b.waitingQty ? `<br><span style="font-size:11.5px;color:var(--ink-secondary);">未到 ${b.waitingQty}</span>` : ""}`;
+                  const dueHtml = b.missingDueCount > 0 && b.dueTotal === 0
+                    ? `<span style="color:var(--danger-fg);font-weight:700;font-size:12px;">⚠缺套價</span>`
+                    : b.dueTotal > 0
+                    ? `<span style="color:var(--danger-fg);font-weight:700;">${fmtMoney(b.dueTotal)}</span>`
+                    : b.dueTotal < 0
+                    ? `<span style="color:var(--mint-fg);font-weight:700;">${fmtMoney(b.dueTotal)}</span>`
+                    : "-";
+                  const erbuSub = b.domTotal > 0 && b.intlTotal > 0
+                    ? `<div style="font-size:10.5px;color:var(--ink-secondary);">境${b.domTotal}/國${b.intlTotal}</div>`
+                    : "";
+                  const pkgHtml = b.pkgFee
+                    ? fmtMoney(b.pkgFee)
+                    : (b.buyer === "koca" || b.activeQty === 0 ? "-" : `<span style="font-size:11px;color:var(--ink-secondary);">出貨時$${pkgDefault}</span>`);
+                  const totalColor = b.totalToPay > 0 ? "var(--danger-fg)" : b.totalToPay < 0 ? "var(--mint-fg)" : "";
+                  return `
+                    <tr>
+                      <td style="white-space:nowrap;"><strong>${esc(b.buyer)}</strong></td>
+                      <td style="font-size:12px;line-height:1.5;min-width:220px;">${itemLines.join("")}</td>
+                      <td class="center" style="white-space:nowrap;">${statusSummary}</td>
+                      <td class="num" style="white-space:nowrap;">${dueHtml}</td>
+                      <td class="num" style="white-space:nowrap;">${b.erbuTotal ? `<strong>${fmtMoney(b.erbuTotal)}</strong>${erbuSub}` : "-"}</td>
+                      <td class="num" style="white-space:nowrap;">${pkgHtml}</td>
+                      <td class="num" style="white-space:nowrap;">
+                        ${b.totalToPay !== 0 ? `<strong style="color:${totalColor};">${fmtMoney(b.totalToPay)}</strong>` : "-"}
+                        ${b.missingDueCount > 0 ? `<div style="font-size:10.5px;color:var(--danger-fg);">⚠含缺套價</div>` : ""}
+                      </td>
+                    </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
+          ` : ui.syncPreview === "dj_orders" ? `
+            <table class="data-table">
+              <thead><tr><th>通路</th><th>車員</th><th class="center">數量</th><th>車次／規格</th><th class="center">付款</th><th class="num">待收／內退</th><th class="num">二補</th><th class="center">出貨狀態</th><th class="center">目前進度</th></tr></thead>
+              <tbody>
+                ${filteredDjOrders.length === 0 ? `
+                  <tr><td colspan="9" class="center" style="color:var(--ink-secondary);padding:20px;">找不到符合「${esc(ui.syncPreviewSearch)}」的認領明細</td></tr>
+                ` : filteredDjOrders.map((o) => `
+                  <tr>
+                    <td><strong>${esc(o.itemName)}</strong>${o.category ? `<div style="font-size:11px;color:var(--ink-secondary);">${esc(o.category)}</div>` : ""}</td>
+                    <td style="white-space:nowrap;">${esc(o.buyer)}</td>
+                    <td class="center">${o.qty}</td>
+                    <td style="font-size:12px;color:var(--ink-secondary);">${esc(o.spec) || "-"}</td>
+                    <td class="center">${esc(o.payStatus)}</td>
+                    <td class="num" style="white-space:nowrap;">${o.missingDue ? `<span style="color:var(--danger-fg);font-size:12px;font-weight:700;">⚠缺套價</span>` : (o.due ? `<span style="color:${o.due > 0 ? "var(--danger-fg)" : "var(--mint-fg)"};font-weight:600;">${fmtMoney(o.due)}</span>` : "-")}</td>
+                    <td class="num" style="white-space:nowrap;">${o.erbuTotal ? fmtMoney(o.erbuTotal) : "-"}</td>
+                    <td class="center" style="white-space:nowrap;">${esc(o.shipStatus)}</td>
+                    <td class="center">${statusBadge(o.progress)}</td>
                   </tr>
                 `).join("")}
               </tbody>
@@ -2307,11 +2399,44 @@
     root.querySelectorAll("[data-sync-prev]").forEach((btn) => {
       btn.onclick = () => { ui.syncPreview = btn.dataset.syncPrev; render(); };
     });
+    wireSearchInput(root.querySelector("#syncPreviewSearch"), (v) => { ui.syncPreviewSearch = v; });
     root.querySelector("#copyTsvBtn").onclick = () => {
       let tsv = "";
       if (ui.syncPreview === "dj") {
         tsv = ["通路\t來源\t目前進度\t二補\t分類"]
           .concat(pub.djItems.map((r) => [r.name, r.source, r.status, r.erbu, r.category].join("\t")))
+          .join("\n");
+      } else if (ui.syncPreview === "dj_buyers") {
+        tsv = ["車員\t總件數\t已到貨待出\t未到貨\t已到貨品項\t未到貨品項\t待收／內退\t境內二補\t國際二補\t包手\t預估應補"]
+          .concat(filteredDjBuyers.map((b) => [
+            b.buyer,
+            b.totalQty,
+            b.arrivedQty,
+            b.waitingQty,
+            b.arrivedItems.join("、"),
+            b.waitingItems.join("、"),
+            b.dueTotal || "",
+            b.domTotal || "",
+            b.intlTotal || "",
+            b.pkgFee || "",
+            b.totalToPay || "",
+          ].join("\t")))
+          .join("\n");
+      } else if (ui.syncPreview === "dj_orders") {
+        tsv = ["通路\t分類\t車員\t數量\t車次／規格\t付款狀態\t待收／內退\t境內二補\t國際二補\t出貨狀態\t目前進度"]
+          .concat(filteredDjOrders.map((o) => [
+            o.itemName,
+            o.category,
+            o.buyer,
+            o.qty,
+            o.spec,
+            o.payStatus,
+            o.missingDue ? "⚠缺套價" : (o.due ?? ""),
+            o.domShipping || "",
+            o.intlShipping || "",
+            o.shipStatus,
+            o.progress,
+          ].join("\t")))
           .join("\n");
       } else {
         tsv = ["誰\t總喊單\t已到貨\t境內二補\t國際二補\t二補總計\t未付貨款\t已到貨待領品項"]

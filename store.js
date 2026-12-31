@@ -771,6 +771,7 @@
           category: st.item.category,
         }));
 
+      const pkgDefault = this.getPkgFee();
       const djOrders = this.state.orders
         .filter((o) => o.channel === "社群" || o.channel === "koca")
         .map((o) => {
@@ -778,12 +779,21 @@
           const itemSt = st ? st.socStatus : "-";
           const eff = this.effectiveOrderProgress(o, statsMap);
           const dueInfo = this.getEffectiveDue(o, statsMap);
+          const domShipping = Number(o.domShipping) || 0;
+          const intlShipping = Number(o.intlShipping) || 0;
           return {
             itemName: o.itemName,
+            category: st ? st.item.category : "",
             buyer: o.buyer,
-            spec: o.spec,
+            qty: Number(o.qty) || 1,
+            spec: o.spec || "",
+            payStatus: o.payStatus || "已付",
             due: dueInfo.source === "none" ? null : dueInfo.amount,
-            shipStatus: o.shipStatus,
+            missingDue: dueInfo.source === "missing",
+            domShipping,
+            intlShipping,
+            erbuTotal: domShipping + intlShipping,
+            shipStatus: o.shipStatus || "未出貨",
             progress: eff,
             _grk: statusRank(itemSt),
             _rrk: statusRank(eff === "已出貨" ? "已發貨完畢" : eff),
@@ -792,7 +802,77 @@
         .sort((a, b) => {
           if (a._grk !== b._grk) return a._grk - b._grk;
           if (a.itemName !== b.itemName) return a.itemName.localeCompare(b.itemName, "zh-Hant");
-          return a._rrk - b._rrk;
+          if (a._rrk !== b._rrk) return a._rrk - b._rrk;
+          return String(a.buyer || "").localeCompare(String(b.buyer || ""), "zh-Hant");
+        });
+
+      const djBuyerMap = new Map();
+      for (const o of djOrders) {
+        if (!o.buyer) continue;
+        if (!djBuyerMap.has(o.buyer)) {
+          djBuyerMap.set(o.buyer, {
+            buyer: o.buyer,
+            totalQty: 0,
+            arrivedQty: 0,
+            waitingQty: 0,
+            shippedQty: 0,
+            activeQty: 0,
+            arrivedItems: [],
+            waitingItems: [],
+            shippedItems: [],
+            dueTotal: 0,
+            missingDueCount: 0,
+            domTotal: 0,
+            intlTotal: 0,
+            erbuTotal: 0,
+            pkgFee: 0,
+            totalToPay: 0,
+          });
+        }
+        const entry = djBuyerMap.get(o.buyer);
+        const label = o.qty > 1 ? `${o.itemName}×${o.qty}` : o.itemName;
+        entry.totalQty += o.qty;
+
+        if (o.shipStatus === "已出貨") {
+          entry.shippedQty += o.qty;
+          entry.shippedItems.push(label);
+        } else {
+          if (o.progress === "已到貨" || o.progress === "已發貨完畢") {
+            entry.arrivedQty += o.qty;
+            entry.arrivedItems.push(label);
+          } else {
+            entry.waitingQty += o.qty;
+            entry.waitingItems.push(label);
+          }
+          entry.dueTotal += Number(o.due) || 0;
+          if (o.missingDue) entry.missingDueCount += 1;
+          entry.domTotal += o.domShipping;
+          entry.intlTotal += o.intlShipping;
+          entry.erbuTotal += o.erbuTotal;
+        }
+      }
+
+      const djBuyers = Array.from(djBuyerMap.values())
+        .map((entry) => {
+          entry.activeQty = entry.arrivedQty + entry.waitingQty;
+          entry.dueTotal = Math.round(entry.dueTotal * 10) / 10;
+          entry.domTotal = Math.round(entry.domTotal * 10) / 10;
+          entry.intlTotal = Math.round(entry.intlTotal * 10) / 10;
+          entry.erbuTotal = Math.round(entry.erbuTotal * 10) / 10;
+          entry.pkgFee = entry.buyer === "koca" ? 0 : entry.arrivedQty > 0 ? pkgDefault : 0;
+          entry.totalToPay = Math.round((entry.dueTotal + entry.erbuTotal + entry.pkgFee) * 10) / 10;
+          return entry;
+        })
+        .sort((a, b) => {
+          const aActive = a.activeQty > 0 ? 1 : 0;
+          const bActive = b.activeQty > 0 ? 1 : 0;
+          if (bActive !== aActive) return bActive - aActive;
+          const aArr = a.arrivedQty > 0 ? 1 : 0;
+          const bArr = b.arrivedQty > 0 ? 1 : 0;
+          if (bArr !== aArr) return bArr - aArr;
+          if (b.totalToPay !== a.totalToPay) return b.totalToPay - a.totalToPay;
+          if (b.activeQty !== a.activeQty) return b.activeQty - a.activeQty;
+          return a.buyer.localeCompare(b.buyer, "zh-Hant");
         });
 
       const bbSummary = this.getBingbingSummary(statsMap);
@@ -821,7 +901,7 @@
           return a._rrk - b._rrk;
         });
 
-      return { djItems, djOrders, bbSummary, bbOrders };
+      return { djItems, djBuyers, djOrders, bbSummary, bbOrders };
     }
 
     getProfitSummary() {
