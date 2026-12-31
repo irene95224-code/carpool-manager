@@ -303,7 +303,7 @@
           <div class="field">
             <label>二補</label>
             <select name="erbu">
-              <option value="免二補" selected>免二補（預設）</option>
+              <option value="免二補" selected>免二補</option>
               <option value="需二補">需二補</option>
             </select>
           </div>
@@ -322,7 +322,6 @@
             <input name="socialPrice" type="number" step="1" placeholder="留空不計" />
           </div>
         </div>
-        <div class="field-hint">填寫套價後，該管道「未付 / 貨付」訂單若未手動填金額，會自動以「套價 × 數量」帶出待收金額。</div>
         <div class="field">
           <label>內部備註</label>
           <input name="note" placeholder="選填" />
@@ -374,7 +373,6 @@
             <input name="socialPrice" type="number" step="1" value="${item.socialPrice ?? ""}" />
           </div>
         </div>
-        <div class="field-hint">填寫套價後，該管道「未付 / 貨付」訂單若未手動填金額，會自動以「套價 × 數量」帶出待收金額。</div>
         <div class="field">
           <label>內部備註</label>
           <input name="note" value="${esc(item.note)}" />
@@ -763,8 +761,8 @@
         </div>
         <div class="field-row">
           <div class="field">
-            <label>待收/內退（未付/貨付留空會自動帶套價；特殊金額或內退負數才填）</label>
-            <input name="due" type="number" step="1" placeholder="留空＝已付清為0，未付/貨付自動帶套價" />
+            <label>待收 / 內退</label>
+            <input name="due" type="number" step="1" placeholder="留空自動帶套價" />
           </div>
           <div class="field">
             <label>車次 / 規格</label>
@@ -831,8 +829,8 @@
         </div>
         <div class="field-row">
           <div class="field">
-            <label>待收/內退（未付/貨付留空會自動帶套價；特殊金額或內退負數才填）</label>
-            <input name="due" type="number" step="1" value="${ord.due ?? ""}" placeholder="留空＝已付清為0，未付/貨付自動帶套價" />
+            <label>待收 / 內退</label>
+            <input name="due" type="number" step="1" value="${ord.due ?? ""}" placeholder="留空自動帶套價" />
           </div>
           <div class="field">
             <label>出貨狀態</label>
@@ -915,7 +913,7 @@
           <div class="member-chips-list" id="batchChipsList"></div>
         </div>
         <div class="field">
-          <label>車員名單（一行一個；支援「王小明*2」）*</label>
+          <label>車員名單 *</label>
           <textarea name="rawText" required placeholder="藍嵐&#10;陳芊妤&#10;郭乃竹*2"></textarea>
         </div>
       `,
@@ -1228,7 +1226,7 @@
         <div class="section-banner-left">
           <span class="section-banner-en">Overview</span>
           <span class="section-banner-zh">拼車總覽</span>
-          <span class="section-banner-meta">· 共 ${allStats.length} 個通路（社群優先自動判定）</span>
+          <span class="section-banner-meta">· ${allStats.length} 個通路</span>
         </div>
         <div class="section-banner-actions">
           <button class="btn btn-secondary btn-sm" id="ovAddItemBtn">${svgIcon("plus")}<span>新通路</span></button>
@@ -1514,7 +1512,6 @@
         <div class="section-banner-left">
           <span class="section-banner-en">Supply</span>
           <span class="section-banner-zh">貨源明細</span>
-          <span class="section-banner-meta">· 黑=已下單｜藍=賣家已收｜綠=在路上｜灰=已到貨</span>
         </div>
         <div class="section-banner-actions">
           <button class="btn btn-primary btn-sm" id="supAddBtn">${svgIcon("plus")}<span>新增進貨</span></button>
@@ -1653,7 +1650,7 @@
         <div class="m-card-metrics" style="margin-bottom:14px;">
           <span>待出貨 <b>${socialList.length} 人</b></span>
           <span>可出總張數 <b>${totalCards} 張</b></span>
-          <span>本次總應收 <b>${fmtMoney(totalAmt, "$0")}</b>（同一人只收一次 $20 包手）</span>
+          <span>本次總應收 <b>${fmtMoney(totalAmt, "$0")}</b></span>
         </div>
         ${socialList.length === 0 ? `<div class="panel empty-state">🎉 社群已到貨品項都出貨完畢！</div>` : `
           <div class="cards-grid">
@@ -1761,7 +1758,6 @@
         <div class="section-banner-left">
           <span class="section-banner-en">Shipping &amp; Billing</span>
           <span class="section-banner-zh">出貨 &amp; 追款</span>
-          <span class="section-banner-meta">· 一鍵複製通知、結清二補、標記已出貨（誤按皆可復原）</span>
         </div>
       </div>
 
@@ -1842,7 +1838,6 @@
         <div class="section-banner-left">
           <span class="section-banner-en">Orders</span>
           <span class="section-banner-zh">訂單明細</span>
-          <span class="section-banner-meta">· 未付/貨付留空會自動帶入「通路套價 × 數量」</span>
         </div>
         <div class="section-banner-actions">
           <button class="btn btn-soft btn-sm" id="ordBatchBtn">${svgIcon("sparkle")}<span>批次貼上</span></button>
@@ -1856,7 +1851,7 @@
             <span class="search-icon">${svgIcon("search")}</span>
             <input type="search" id="ordSearchInput" placeholder="搜尋車員姓名或通路..." value="${esc(ui.orderSearch)}" />
           </div>
-          <span class="field-hint" style="font-weight:600;">符合 ${list.length} 筆訂單 · 內退填負數</span>
+          <span class="field-hint" style="font-weight:600;">${list.length} 筆</span>
         </div>
         <div class="control-deck-bottom">
           <div class="deck-actions">
@@ -2017,9 +2012,9 @@
       <div class="auth-gate-wrap">
         <div class="auth-gate-card">
           <div class="auth-gate-head">
-            <div class="auth-gate-icon"><img src="./icon.png?v=13" alt="小哈比車車" /></div>
+            <div class="auth-gate-icon"><img src="./icon.png?v=14" alt="小哈比車車" /></div>
             <h1 class="auth-gate-title">小哈比車車</h1>
-            <p class="auth-gate-sub">私人拼車後台 · 輸入你的 Apps Script 網址與密碼，即時同步 ⭐️✨🌟💫</p>
+            <p class="auth-gate-sub">私人拼車後台</p>
           </div>
           <form class="auth-gate-body" id="authGateForm">
             <div class="field">
@@ -2032,7 +2027,6 @@
             </div>
             <div id="authGateErr" class="field-hint" style="color:var(--danger-fg);font-weight:700;" hidden></div>
             <button type="submit" class="btn btn-primary" id="authGateSubmitBtn" style="min-height:42px;width:100%;">☁️ 連線並同步資料</button>
-            <div class="field-hint" style="text-align:center;">密碼只會保存在你這台裝置的瀏覽器，不會上傳到公開網站伺服器。</div>
             <div class="auth-gate-divider">或</div>
             <div style="display:flex;gap:8px;">
               <button type="button" class="btn btn-secondary" id="gateImportBtn" style="flex:1;">📂 匯入 JSON</button>
@@ -2089,7 +2083,7 @@
     const connected = store.isCloudConnected();
     const statusCls = !connected ? "" : store.syncStatus === "error" ? "error" : "connected";
     const statusMsg = !connected
-      ? "尚未連線雲端（目前為本機離線存檔）"
+      ? "尚未連線雲端"
       : store.syncStatus === "syncing"
       ? "🔄 正在與 ⭐️✨🌟💫 同步中..."
       : store.syncStatus === "error"
@@ -2110,7 +2104,6 @@
         <div class="section-banner-left">
           <span class="section-banner-en">Sync &amp; Archive</span>
           <span class="section-banner-zh">同步 &amp; 存檔</span>
-          <span class="section-banner-meta">· 對外公告維持使用 Google 試算表，這裡可雙向同步、預覽與永久備份</span>
         </div>
       </div>
 
@@ -2130,7 +2123,7 @@
               </div>
               <label class="toggle-line">
                 <input type="checkbox" id="autoSyncChk" ${store.config.autoSync ? "checked" : ""} />
-                <span>每次修改後自動同步回 ⭐️✨🌟💫（公式欄位完全不會被覆蓋）</span>
+                <span>修改後自動同步</span>
               </label>
               <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--border-tile);">
                 <button class="btn btn-success btn-sm" id="cloudPushPublicBtn">📣 一鍵發布到對外公開表</button>
@@ -2148,9 +2141,6 @@
                 </div>
                 <button type="submit" class="btn btn-primary btn-sm" id="cloudConnectBtn" style="align-self:flex-start;">☁️ 連線並拉取最新資料</button>
               </form>
-              <div class="field-hint">
-                部署 <code>apps-script/Code.gs</code> 後，貼上網址與自訂密碼即可讓手機與電腦雙向同步。
-              </div>
             `}
           </div>
         </div>
@@ -2172,7 +2162,6 @@
                 <div class="profit-box-val" style="color:var(--mint-fg);">${fmtMoney(profit.completeProfit, "$0")}</div>
               </div>
             </div>
-            <p class="field-hint" style="margin:0;">僅統計同時填有「套價」與「RMB單價」的通路（對外公告絕不包含成本/獲利）。</p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--border-tile);">
               <button class="btn btn-primary btn-sm" id="exportJsonBtn">💾 下載 JSON 備份</button>
               <button class="btn btn-secondary btn-sm" id="importJsonBtn">📂 匯入還原</button>
@@ -2197,7 +2186,7 @@
             <button class="filter-pill ${ui.syncPreview === "dj_buyers" ? "active" : ""}" data-sync-prev="dj_buyers">💳 咚囧漢・車員核對總覽 <span class="pill-count">${pub.djBuyers.length}</span></button>
             <button class="filter-pill ${ui.syncPreview === "bb" ? "active" : ""}" data-sync-prev="bb">🐹 冰冰群・對外預覽 <span class="pill-count">${pub.bbSummary.length}</span></button>
           </div>
-          <button class="btn btn-soft btn-sm" id="copyTsvBtn">${svgIcon("copy")}<span>複製表格（貼進試算表）</span></button>
+          <button class="btn btn-soft btn-sm" id="copyTsvBtn">${svgIcon("copy")}<span>複製表格</span></button>
         </div>
         ${ui.syncPreview === "dj_buyers" ? `
           <div class="control-deck-bottom" style="border-bottom:1px solid var(--border-tile);">
@@ -2205,7 +2194,6 @@
               <span class="search-icon">${svgIcon("search")}</span>
               <input id="syncPreviewSearch" type="search" placeholder="搜尋車員或通路核對..." value="${esc(ui.syncPreviewSearch)}" />
             </div>
-            <span class="field-hint" style="margin:0;">🔒 已自動隱藏成本與獲利｜包手 $${pkgDefault} 出貨一次只收一次，不疊加</span>
           </div>
         ` : ""}
         <div class="table-wrap">
@@ -2226,7 +2214,7 @@
             </table>
           ` : ui.syncPreview === "dj_buyers" ? `
             <table class="data-table">
-              <thead><tr><th>車員</th><th>認領品項（買了什麼）</th><th class="center">到貨／未到</th><th class="num">待收／內退</th><th class="num">二補</th><th class="num">包手</th><th class="num">預估應補</th></tr></thead>
+              <thead><tr><th>車員</th><th>認領品項</th><th class="center">到貨／未到</th><th class="num">待收／內退</th><th class="num">二補</th><th class="num">包手</th><th class="num">預估應補</th></tr></thead>
               <tbody>
                 ${filteredDjBuyers.length === 0 ? `
                   <tr><td colspan="7" class="center" style="color:var(--ink-secondary);padding:20px;">找不到符合「${esc(ui.syncPreviewSearch)}」的車員紀錄</td></tr>
@@ -2326,7 +2314,7 @@
       pushBtn.onclick = async () => {
         try {
           await store.pushToCloud();
-          showToast("⬆️ 已安全寫回 ⭐️✨🌟💫（公式未受影響）");
+          showToast("⬆️ 已寫回 ⭐️✨🌟💫");
         } catch (err) {
           showToast(err.message || "寫回失敗");
         }
