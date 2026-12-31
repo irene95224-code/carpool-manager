@@ -1998,10 +1998,6 @@ dialog.modal::backdrop {
 }
 
 /* ---- Responsive Breakpoints ---- */
-.reminders-toggle {
-  display: none;
-}
-
 @media (max-width: 1080px) {
   .status-chip {
     padding: 0;
@@ -2049,80 +2045,6 @@ dialog.modal::backdrop {
   }
 
   .overview-top-banner {
-    display: none;
-  }
-
-  .reminders-desktop-label {
-    display: none;
-  }
-
-  .reminders-section {
-    margin-bottom: 12px;
-  }
-
-  .reminders-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    width: 100%;
-    padding: 10px 13px;
-    border-radius: 14px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    box-shadow: var(--shadow-sm);
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--ink);
-    margin-bottom: 8px;
-  }
-
-  .reminders-toggle-left {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    flex-wrap: wrap;
-    min-width: 0;
-  }
-
-  .reminders-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--pink-fg);
-    flex-shrink: 0;
-  }
-
-  .reminders-chips {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-  }
-
-  .reminders-pill {
-    font-size: 11px;
-    font-weight: 700;
-    padding: 2px 8px;
-    border-radius: 999px;
-  }
-
-  .reminders-pill.pink {
-    background: var(--pink-bg);
-    color: var(--pink-fg);
-  }
-
-  .reminders-pill.blue {
-    background: #e3f2fd;
-    color: #1c65a6;
-  }
-
-  .reminders-chev {
-    font-size: 12px;
-    color: var(--ink-muted);
-    flex-shrink: 0;
-  }
-
-  .reminders-section:not(.is-open) .quick-strip {
     display: none;
   }
 

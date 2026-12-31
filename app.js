@@ -26,7 +26,6 @@
     orderShip: "all",
     syncPreview: "dj", // dj | dj_buyers | bb
     syncPreviewSearch: "",
-    remindersOpen: false,
     activeDrawerItem: null,
   };
 
@@ -1322,56 +1321,6 @@
         </button>
       </section>
 
-      ${(unpaid.length > 0 || atSellerList.length > 0) ? `
-        <div class="reminders-section ${ui.remindersOpen ? "is-open" : ""}">
-          <div class="group-label reminders-desktop-label">REMINDERS · 待處理提醒</div>
-          <button type="button" class="reminders-toggle" id="remindersToggleBtn" aria-expanded="${ui.remindersOpen ? "true" : "false"}">
-            <span class="reminders-toggle-left">
-              <span class="reminders-dot" aria-hidden="true"></span>
-              <span>待處理提醒</span>
-              <span class="reminders-chips">
-                ${unpaid.length > 0 ? `<span class="reminders-pill pink">未付 ${unpaid.length}</span>` : ""}
-                ${atSellerList.length > 0 ? `<span class="reminders-pill blue">待申請 ${atSellerList.length}</span>` : ""}
-              </span>
-            </span>
-            <span class="reminders-chev" aria-hidden="true">${ui.remindersOpen ? "▴" : "▾"}</span>
-          </button>
-          <section class="quick-strip">
-            <div class="panel">
-              <div class="panel-header">
-                <h2 class="panel-title">${svgIcon("alert")}<span>未付追款提醒</span></h2>
-                <button class="btn btn-secondary btn-sm" data-go-ship="unpaid">查看全部</button>
-              </div>
-              ${unpaid.length === 0 ? `<div class="empty-state" style="padding:18px;">✨ 目前沒有未付欠款</div>` : unpaid.slice(0, 4).map((o) => `
-                <div class="quick-row">
-                  <div class="quick-row-main">
-                    <div class="quick-row-title">${esc(o.buyer)} · ${esc(o.itemName)}</div>
-                    <div class="quick-row-sub">${esc(o.channel)} · ${o.missingAmount ? `<span style="color:var(--danger-fg);font-weight:700;">⚠ 待補金額</span>` : `待收 $${o.effectiveDue}`}</div>
-                  </div>
-                  <button class="btn btn-success btn-sm" data-quick-paid="${esc(o.id)}">已收款</button>
-                </div>
-              `).join("")}
-            </div>
-
-            <div class="panel">
-              <div class="panel-header">
-                <h2 class="panel-title">${svgIcon("truck")}<span>待申請出貨</span></h2>
-                <button class="btn btn-secondary btn-sm" id="quickSellerAllBtn">全部 ${atSellerList.length} 批</button>
-              </div>
-              ${atSellerList.length === 0 ? `<div class="empty-state" style="padding:18px;">沒有待申請的包裹</div>` : atSellerList.slice(0, 4).map((s) => `
-                <div class="quick-row">
-                  <div class="quick-row-main">
-                    <div class="quick-row-title">${esc(s.itemName)}</div>
-                    <div class="quick-row-sub">${esc(s.supplier)} · ${s.qty} 張</div>
-                  </div>
-                  <button class="btn btn-soft btn-sm" data-quick-transit="${esc(s.id)}">已申請寄出</button>
-                </div>
-              `).join("")}
-            </div>
-          </section>
-        </div>
-      ` : ""}
-
       <div class="control-deck">
         <div class="control-deck-top">
           <div class="deck-tabs deck-tabs-grid">
@@ -1620,30 +1569,6 @@
       switchTab("supply");
     };
     root.querySelector("#kpiSellerCard").onclick = goSeller;
-    const qsBtn = root.querySelector("#quickSellerAllBtn");
-    if (qsBtn) qsBtn.onclick = goSeller;
-    const remToggle = root.querySelector("#remindersToggleBtn");
-    if (remToggle) {
-      remToggle.onclick = () => {
-        ui.remindersOpen = !ui.remindersOpen;
-        render();
-      };
-    }
-
-    root.querySelectorAll("[data-quick-paid]").forEach((btn) => {
-      btn.onclick = () => {
-        const ord = store.state.orders.find((o) => o.id === btn.dataset.quickPaid);
-        if (!ord) return;
-        store.updateOrder(ord.id, { payStatus: "已付", due: null });
-        showToast(`已將 ${ord.buyer} 標記為已收款`, { undoable: true });
-      };
-    });
-    root.querySelectorAll("[data-quick-transit]").forEach((btn) => {
-      btn.onclick = () => {
-        store.updateSupply(btn.dataset.quickTransit, { status: "已申請在路上" });
-        showToast("已改為「已申請在路上」", { undoable: true });
-      };
-    });
     wireSearchInput(root.querySelector("#ovSearchInput"), (v) => { ui.overviewSearch = v; });
     root.querySelectorAll("[data-ov-filter]").forEach((btn) => {
       btn.onclick = () => { ui.overviewFilter = btn.dataset.ovFilter; render(); };
@@ -2190,7 +2115,7 @@
       <div class="auth-gate-wrap">
         <div class="auth-gate-card">
           <div class="auth-gate-head">
-            <div class="auth-gate-icon"><img src="./icon.png?v=19" alt="小哈比車車" /></div>
+            <div class="auth-gate-icon"><img src="./icon.png?v=20" alt="小哈比車車" /></div>
             <h1 class="auth-gate-title">小哈比車車</h1>
             <p class="auth-gate-sub">私人拼車後台</p>
           </div>
