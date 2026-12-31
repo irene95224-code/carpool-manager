@@ -394,6 +394,49 @@
     });
   }
 
+  function getBingbingBuyers() {
+    const set = new Set();
+    store.state.orders.forEach((o) => {
+      if (o.channel === "冰冰群" && o.buyer) set.add(String(o.buyer).trim());
+    });
+    return set;
+  }
+
+  function wireSmartChannelHint(modalBodyEl, nameSelector, isMultiline) {
+    const chSel = modalBodyEl.querySelector('select[name="channel"]');
+    const nameInput = modalBodyEl.querySelector(nameSelector);
+    const hintBar = modalBodyEl.querySelector("#channelSmartHint");
+    const hintText = modalBodyEl.querySelector("#channelSmartHintText");
+    const switchBtn = modalBodyEl.querySelector("#channelSmartSwitchBtn");
+    if (!chSel || !nameInput || !hintBar || !hintText || !switchBtn) return;
+
+    const bbBuyers = getBingbingBuyers();
+    const check = () => {
+      if (chSel.value !== "社群") {
+        hintBar.hidden = true;
+        return;
+      }
+      const raw = String(nameInput.value || "");
+      const names = isMultiline
+        ? raw.split(/\r?\n/).map((l) => l.trim().replace(/[\s\*×xX]+\d+$/, "").trim()).filter(Boolean)
+        : [raw.trim()].filter(Boolean);
+      const matched = [...new Set(names.filter((n) => bbBuyers.has(n)))];
+      if (matched.length > 0) {
+        const preview = matched.slice(0, 4).join("、") + (matched.length > 4 ? ` 等 ${matched.length} 人` : "");
+        hintText.textContent = `💡 偵測到冰冰群成員（${preview}），要改為「冰冰群」嗎？`;
+        hintBar.hidden = false;
+      } else {
+        hintBar.hidden = true;
+      }
+    };
+    nameInput.addEventListener("input", check);
+    chSel.addEventListener("change", check);
+    switchBtn.onclick = () => {
+      chSel.value = "冰冰群";
+      hintBar.hidden = true;
+    };
+  }
+
   function openAddOrderModal(defaultItem = "") {
     openModal({
       title: "👤 新增單筆喊單",
@@ -422,9 +465,13 @@
           <div class="field">
             <label>付款狀態</label>
             <select name="payStatus">
-              ${PAY_STATUSES.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join("")}
+              ${PAY_STATUSES.map((p) => `<option value="${esc(p)}" ${p === "未付" ? "selected" : ""}>${esc(p)}</option>`).join("")}
             </select>
           </div>
+        </div>
+        <div class="smart-hint-bar" id="channelSmartHint" hidden>
+          <span id="channelSmartHintText"></span>
+          <button type="button" class="btn btn-soft btn-sm" id="channelSmartSwitchBtn">切為冰冰群</button>
         </div>
         <div class="field-row">
           <div class="field">
@@ -457,6 +504,7 @@
         showToast("已新增喊單", { undoable: true });
       },
     });
+    wireSmartChannelHint(modalBody, 'input[name="buyer"]', false);
   }
 
   function openEditOrderModal(ord) {
@@ -556,9 +604,13 @@
           <div class="field">
             <label>付款狀態</label>
             <select name="payStatus">
-              ${PAY_STATUSES.map((p) => `<option value="${esc(p)}" ${p === "未付" ? "" : ""}>${esc(p)}</option>`).join("")}
+              ${PAY_STATUSES.map((p) => `<option value="${esc(p)}" ${p === "未付" ? "selected" : ""}>${esc(p)}</option>`).join("")}
             </select>
           </div>
+        </div>
+        <div class="smart-hint-bar" id="channelSmartHint" hidden>
+          <span id="channelSmartHintText"></span>
+          <button type="button" class="btn btn-soft btn-sm" id="channelSmartSwitchBtn">切為冰冰群</button>
         </div>
         <div class="field">
           <label>車次 / 規格（選填）</label>
@@ -575,9 +627,46 @@
         showToast(`✨ 已一次建立 ${created.length} 筆喊單`, { undoable: true });
       },
     });
+    wireSmartChannelHint(modalBody, 'textarea[name="rawText"]', true);
   }
 
   // ---- Notification Text Builders ----
+  function channelBadgeHtml(o) {
+    if (o.channel === "社群" || o.channel === "冰冰群") {
+      return `<button type="button" class="badge badge-tap ch-badge-${esc(o.channel)}" data-toggle-ch="${esc(o.id)}" title="點一下切換 社群 / 冰冰群">${esc(o.channel)}</button>`;
+    }
+    return `<span class="badge ch-badge-${esc(o.channel)}">${esc(o.channel)}</span>`;
+  }
+
+  function payBadgeHtml(o) {
+    return `<button type="button" class="badge badge-tap pay-badge-${esc(o.payStatus)}" data-toggle-pay="${esc(o.id)}" title="點一下切換 未付 / 已付">${esc(o.payStatus)}</button>`;
+  }
+
+  function wireOrderBadgeToggles(container) {
+    container.querySelectorAll("[data-toggle-ch]").forEach((btn) => {
+      btn.onclick = () => {
+        const o = store.state.orders.find((x) => x.id === btn.dataset.toggleCh);
+        if (!o) return;
+        const next = o.channel === "冰冰群" ? "社群" : "冰冰群";
+        store.updateOrder(o.id, { channel: next });
+        showToast(`${o.buyer} 管道已改為「${next}」`, { undoable: true });
+      };
+    });
+    container.querySelectorAll("[data-toggle-pay]").forEach((btn) => {
+      btn.onclick = () => {
+        const o = store.state.orders.find((x) => x.id === btn.dataset.togglePay);
+        if (!o) return;
+        if (o.payStatus === "未付" || o.payStatus === "貨付") {
+          store.updateOrder(o.id, { payStatus: "已付", due: null });
+          showToast(`${o.buyer} 已標記為「已付」`, { undoable: true });
+        } else {
+          store.updateOrder(o.id, { payStatus: "未付" });
+          showToast(`${o.buyer} 已改為「未付」`, { undoable: true });
+        }
+      };
+    });
+  }
+
   function buildSocialNotifyText(entry) {
     const lines = [
       `${entry.buyer} 您好～您喊的拼車商品已到貨囉 📦`,
@@ -723,7 +812,7 @@
             <div class="drawer-item-row" style="padding:9px 12px;gap:6px;">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <div style="min-width:0;">
-                  <span class="badge ch-badge-${esc(o.channel)}">${esc(o.channel)}</span>
+                  ${channelBadgeHtml(o)}
                   <strong class="${o.shipStatus === "已出貨" ? "strike" : ""}" style="margin-left:4px;">${esc(o.buyer)}</strong>
                   ${o.qty > 1 ? `<span class="field-hint">×${o.qty}</span>` : ""}
                   ${o.spec ? `<span class="field-hint">(${esc(o.spec)})</span>` : ""}
@@ -735,7 +824,7 @@
                 </div>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--ink-secondary);align-items:center;">
-                <span class="badge pay-badge-${esc(o.payStatus)}">${esc(o.payStatus)}</span>
+                ${payBadgeHtml(o)}
                 ${dueHtml}
                 ${o.domShipping ? `<span style="color:var(--danger-fg);">境內二補 ${o.domShipping}</span>` : ""}
                 ${o.intlShipping ? `<span style="color:var(--danger-fg);">國際二補 ${o.intlShipping}</span>` : ""}
@@ -788,6 +877,7 @@
         if (ord) openEditOrderModal(ord);
       };
     });
+    wireOrderBadgeToggles(drawerBody);
   }
 
   // ---- View Renderers ----
@@ -1513,10 +1603,10 @@
                 return `
                   <tr class="${o.shipStatus === "已出貨" ? "faded" : ""}">
                     <td><button class="${isRepeat ? "repeat-fade" : ""}" style="font-weight:${isRepeat ? 400 : 600};text-align:left;" data-open-item="${esc(o.itemName)}">${esc(o.itemName)}</button></td>
-                    <td class="center"><span class="badge ch-badge-${esc(o.channel)}">${esc(o.channel)}</span></td>
+                    <td class="center">${channelBadgeHtml(o)}</td>
                     <td><strong class="${o.shipStatus === "已出貨" ? "strike" : ""}">${esc(o.buyer)}</strong>${o.spec ? ` <span class="field-hint">${esc(o.spec)}</span>` : ""}</td>
                     <td class="center tabular">${o.qty}</td>
-                    <td class="center"><span class="badge pay-badge-${esc(o.payStatus)}">${esc(o.payStatus)}</span></td>
+                    <td class="center">${payBadgeHtml(o)}</td>
                     ${dueCell}
                     <td class="num" style="color:${erbuTxt ? "var(--danger-fg)" : ""};font-weight:${erbuTxt ? 700 : 400};">${erbuTxt}</td>
                     <td class="center">${statusBadge(eff)}</td>
@@ -1548,7 +1638,7 @@
             <div class="m-card ${o.shipStatus === "已出貨" ? "faded" : ""}">
               <div class="m-card-top">
                 <div>
-                  <span class="badge ch-badge-${esc(o.channel)}">${esc(o.channel)}</span>
+                  ${channelBadgeHtml(o)}
                   <strong class="${o.shipStatus === "已出貨" ? "strike" : ""}" style="margin-left:4px;">${esc(o.buyer)}</strong>
                   ${o.qty > 1 ? `<span class="field-hint">×${o.qty}</span>` : ""}
                   <div class="field-hint" style="margin-top:2px;" data-open-item="${esc(o.itemName)}">${esc(o.itemName)} ${o.spec ? `(${esc(o.spec)})` : ""}</div>
@@ -1557,7 +1647,7 @@
               </div>
               <div class="m-card-row">
                 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                  <span class="badge pay-badge-${esc(o.payStatus)}">${esc(o.payStatus)}</span>
+                  ${payBadgeHtml(o)}
                   ${dueMobile}
                   ${(o.domShipping || o.intlShipping) ? `<span style="font-weight:700;color:var(--danger-fg);">二補 ${(o.domShipping || 0) + (o.intlShipping || 0)}</span>` : ""}
                 </div>
@@ -1603,6 +1693,7 @@
         if (o) openEditOrderModal(o);
       };
     });
+    wireOrderBadgeToggles(root);
   }
 
   function formatSyncTime(iso) {
@@ -1627,7 +1718,7 @@
       <div class="auth-gate-wrap">
         <div class="auth-gate-card">
           <div class="auth-gate-head">
-            <div class="auth-gate-icon"><img src="./icon.png?v=4" alt="小哈比車車" /></div>
+            <div class="auth-gate-icon"><img src="./icon.png?v=5" alt="小哈比車車" /></div>
             <h1 class="auth-gate-title">小哈比車車</h1>
             <p class="auth-gate-sub">私人拼車後台 · 輸入你的 Apps Script 網址與密碼，即時同步 ⭐️✨🌟💫</p>
           </div>

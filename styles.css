@@ -1223,6 +1223,38 @@ body.auth-locked #syncStatusChip {
 .badge-已發貨完畢, .badge-已出貨 { background: var(--st-done-bg); color: var(--st-done-fg); }
 .badge-dash { background: transparent; color: #cbd5e1; font-weight: 500; }
 
+.badge-tap {
+  cursor: pointer;
+  transition: transform 0.08s ease, box-shadow 0.14s ease;
+}
+
+.badge-tap:hover {
+  box-shadow: 0 0 0 2px rgba(126, 184, 218, 0.45);
+}
+
+.badge-tap:active {
+  transform: scale(0.95);
+}
+
+.smart-hint-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: var(--lavender-bg);
+  border: 1.5px solid var(--lavender-border);
+  color: var(--lavender-fg);
+  font-size: 12px;
+  font-weight: 600;
+  flex-wrap: wrap;
+}
+
+.smart-hint-bar[hidden] {
+  display: none;
+}
+
 .ch-badge-社群 { background: #e6f1fb; color: #0c447c; }
 .ch-badge-冰冰群 { background: #e8f5ee; color: #2b7a52; }
 .ch-badge-koca { background: #f3eef8; color: #6f4ea3; }
