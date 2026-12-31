@@ -1215,11 +1215,32 @@
           st.supplySummary.toLowerCase().includes(q);
         if (!hit) return false;
       }
+      const isDone =
+        (st.socStatus === "已發貨完畢" || st.socStatus === "-") &&
+        (st.grpStatus === "已發貨完畢" || st.grpStatus === "-") &&
+        (st.socStatus === "已發貨完畢" || st.grpStatus === "已發貨完畢");
+      const isArrived =
+        !isDone &&
+        (st.socStatus === "已到貨" ||
+          st.grpStatus === "已到貨" ||
+          st.socStatus === "部分到貨" ||
+          st.grpStatus === "部分到貨");
+      const isInProgress = !isDone && !isArrived && (st.atSeller > 0 || st.inTransit > 0);
+      const isPending =
+        !isDone &&
+        !isArrived &&
+        !isInProgress &&
+        (st.socStatus === "已下單" ||
+          st.grpStatus === "已下單" ||
+          st.socStatus === "已喊單" ||
+          st.grpStatus === "已喊單" ||
+          st.ordered > 0 ||
+          st.requested > 0);
       if (ui.overviewFilter === "self") return st.selfQty > 0;
-      if (ui.overviewFilter === "arrived") return st.socStatus === "已到貨" || st.grpStatus === "已到貨";
-      if (ui.overviewFilter === "action") return st.atSeller > 0 || st.inTransit > 0 || st.canFulfillSocialNow || st.socStatus === "部分到貨" || st.grpStatus === "部分到貨";
-      if (ui.overviewFilter === "pending") return st.socStatus === "已下單" || st.grpStatus === "已下單" || st.socStatus === "已喊單";
-      if (ui.overviewFilter === "done") return st.socStatus === "已發貨完畢" && (st.grpStatus === "已發貨完畢" || st.grpStatus === "-");
+      if (ui.overviewFilter === "arrived") return isArrived;
+      if (ui.overviewFilter === "action") return isInProgress;
+      if (ui.overviewFilter === "pending") return isPending;
+      if (ui.overviewFilter === "done") return isDone;
       return true;
     });
     const isSelfView = ui.overviewFilter === "self";
@@ -1312,7 +1333,7 @@
               ["all", "全部"],
               ["self", "自留"],
               ["arrived", "已到貨"],
-              ["action", "待處理"],
+              ["action", "處理中"],
               ["pending", "已下單"],
               ["done", "已結案"],
             ].map(([k, lbl]) => `
@@ -2101,7 +2122,7 @@
       <div class="auth-gate-wrap">
         <div class="auth-gate-card">
           <div class="auth-gate-head">
-            <div class="auth-gate-icon"><img src="./icon.png?v=16" alt="小哈比車車" /></div>
+            <div class="auth-gate-icon"><img src="./icon.png?v=17" alt="小哈比車車" /></div>
             <h1 class="auth-gate-title">小哈比車車</h1>
             <p class="auth-gate-sub">私人拼車後台</p>
           </div>
