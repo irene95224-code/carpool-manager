@@ -756,7 +756,7 @@
       const statsMap = this.getAllItemStatsMap();
       const djItems = this.state.items
         .map((it) => statsMap.get(it.name))
-        .filter((st) => st && st.socStatus !== "-")
+        .filter((st) => st && st.socStatus !== "-" && st.orders.some((o) => o.channel === "社群" && String(o.buyer || "").trim().toLowerCase() !== "koca"))
         .sort((a, b) => {
           const rA = statusRank(a.socStatus);
           const rB = statusRank(b.socStatus);
@@ -773,7 +773,7 @@
 
       const pkgDefault = this.getPkgFee();
       const djOrders = this.state.orders
-        .filter((o) => o.channel === "社群" || o.channel === "koca")
+        .filter((o) => o.channel === "社群" && String(o.buyer || "").trim().toLowerCase() !== "koca")
         .map((o) => {
           const st = statsMap.get(o.itemName);
           const itemSt = st ? st.socStatus : "-";
@@ -878,7 +878,7 @@
           entry.domTotal = Math.round(entry.domTotal * 10) / 10;
           entry.intlTotal = Math.round(entry.intlTotal * 10) / 10;
           entry.erbuTotal = Math.round(entry.erbuTotal * 10) / 10;
-          entry.pkgFee = entry.buyer === "koca" ? 0 : entry.arrivedQty > 0 ? pkgDefault : 0;
+          entry.pkgFee = entry.arrivedQty > 0 ? pkgDefault : 0;
           entry.totalToPay = Math.round((entry.dueTotal + entry.erbuTotal + entry.pkgFee) * 10) / 10;
           return entry;
         })

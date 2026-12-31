@@ -2017,7 +2017,7 @@
       <div class="auth-gate-wrap">
         <div class="auth-gate-card">
           <div class="auth-gate-head">
-            <div class="auth-gate-icon"><img src="./icon.png?v=12" alt="小哈比車車" /></div>
+            <div class="auth-gate-icon"><img src="./icon.png?v=13" alt="小哈比車車" /></div>
             <h1 class="auth-gate-title">小哈比車車</h1>
             <p class="auth-gate-sub">私人拼車後台 · 輸入你的 Apps Script 網址與密碼，即時同步 ⭐️✨🌟💫</p>
           </div>
@@ -2250,7 +2250,7 @@
                     : "";
                   const pkgHtml = b.pkgFee
                     ? fmtMoney(b.pkgFee)
-                    : (b.buyer === "koca" || b.activeQty === 0 ? "-" : `<span style="font-size:11px;color:var(--ink-secondary);">出貨時$${pkgDefault}</span>`);
+                    : (b.activeQty === 0 ? "-" : `<span style="font-size:11px;color:var(--ink-secondary);">出貨時$${pkgDefault}</span>`);
                   const totalColor = b.totalToPay > 0 ? "var(--danger-fg)" : b.totalToPay < 0 ? "var(--mint-fg)" : "";
                   return `
                     <tr>
