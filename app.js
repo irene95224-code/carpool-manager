@@ -1328,7 +1328,7 @@
 
       <div class="control-deck">
         <div class="control-deck-top">
-          <div class="deck-tabs">
+          <div class="deck-tabs deck-tabs-grid">
             ${[
               ["all", "全部"],
               ["self", "自留"],
@@ -2122,7 +2122,7 @@
       <div class="auth-gate-wrap">
         <div class="auth-gate-card">
           <div class="auth-gate-head">
-            <div class="auth-gate-icon"><img src="./icon.png?v=17" alt="小哈比車車" /></div>
+            <div class="auth-gate-icon"><img src="./icon.png?v=18" alt="小哈比車車" /></div>
             <h1 class="auth-gate-title">小哈比車車</h1>
             <p class="auth-gate-sub">私人拼車後台</p>
           </div>
