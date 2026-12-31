@@ -26,7 +26,7 @@
   const CHANNELS = ["社群", "冰冰群", "koca", "自留"];
   const PAY_STATUSES = ["已付", "貨付", "未付", "免付"];
   const SHIP_STATUSES = ["未出貨", "單筆已到", "已下單", "已出貨"];
-  const CATEGORIES = ["彬solo簽售特典", "彬solo預售", "彬solo其他", "其他"];
+  const CATEGORIES = ["彬solo簽售特典", "彬solo預售", "彬solo其他", "雜誌 / 週邊", "其他"];
 
   function deepClone(obj) {
     return JSON.parse(JSON.stringify(obj));
@@ -52,7 +52,7 @@
   function emptyState() {
     return {
       meta: {
-        projectName: "DEAD:ALIVE 拼車管理",
+        projectName: "小哈比車車",
         exchangeRate: 4.73,
         defaultPkgFee: 20,
         version: 1,

@@ -72,7 +72,7 @@ function doGet(e) {
     return jsonResponse({
       ok: true,
       time: new Date().toISOString(),
-      projectName: 'DEAD:ALIVE 拼車管理',
+      projectName: '小哈比車車',
     });
   }
   if (action === 'pull') {
@@ -191,7 +191,7 @@ function readMasterState() {
 
   return {
     meta: {
-      projectName: 'DEAD:ALIVE 拼車管理',
+      projectName: '小哈比車車',
       exchangeRate: 4.73,
       defaultPkgFee: 20,
       exportedAt: new Date().toISOString().slice(0, 10),

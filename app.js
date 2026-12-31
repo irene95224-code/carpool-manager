@@ -1,4 +1,4 @@
-/* app.js — Zero-dependency responsive SPA for DEAD:ALIVE carpool management */
+/* app.js — Zero-dependency responsive SPA for 小哈比車車 carpool management */
 (function () {
   const {
     SUPPLY_STATUSES,
@@ -14,6 +14,7 @@
     tab: "overview",
     overviewSearch: "",
     overviewFilter: "all", // all | action | arrived | pending | done
+    overviewCategory: "all",
     overviewView: "table", // table | cards
     supplySearch: "",
     supplyStatus: "all",
@@ -195,7 +196,52 @@
     modalBody.querySelector("#qaBatch").onclick = () => { modal.close(); openBatchOrdersModal(); };
   }
 
+  function getAllCategories() {
+    const set = new Set(CATEGORIES);
+    store.state.items.forEach((it) => {
+      const c = String(it.category || "").trim();
+      if (c) set.add(c);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "zh-Hant"));
+  }
+
+  function categoryPickerOptionsHtml(selectedCat = "") {
+    const cats = getAllCategories();
+    const sel = String(selectedCat || "").trim();
+    const isCustom = sel !== "" && !cats.includes(sel);
+    return `
+      ${cats.map((c) => `<option value="${esc(c)}" ${sel === c ? "selected" : ""}>${esc(c)}</option>`).join("")}
+      <option value="__new__" ${isCustom ? "selected" : ""}>＋ 新增專輯／分類...</option>
+    `;
+  }
+
+  function wireCategoryPicker(modalBodyEl, initialCat = "") {
+    const picker = modalBodyEl.querySelector("#catPickerSel");
+    const input = modalBodyEl.querySelector("#catTextInput");
+    if (!picker || !input) return;
+
+    const applyState = (isInit = false) => {
+      if (picker.value === "__new__") {
+        input.hidden = false;
+        input.required = true;
+        if (!isInit) {
+          input.value = "";
+          input.focus();
+        } else {
+          input.value = initialCat;
+        }
+      } else {
+        input.hidden = true;
+        input.required = false;
+        input.value = picker.value;
+      }
+    };
+    picker.addEventListener("change", () => applyState(false));
+    applyState(true);
+  }
+
   function openAddItemModal() {
+    const defaultCat = ui.overviewCategory !== "all" ? ui.overviewCategory : (CATEGORIES[0] || "其他");
     openModal({
       title: "📌 新增通路",
       bodyHtml: `
@@ -205,10 +251,9 @@
         </div>
         <div class="field-row">
           <div class="field">
-            <label>分類</label>
-            <select name="category">
-              ${CATEGORIES.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}
-            </select>
+            <label>專輯／分類</label>
+            <select id="catPickerSel">${categoryPickerOptionsHtml(defaultCat)}</select>
+            <input name="category" id="catTextInput" placeholder="例如：迷你6 / 新專輯 / 雜誌" hidden />
           </div>
           <div class="field">
             <label>二補</label>
@@ -245,6 +290,7 @@
         openDrawer(it.name);
       },
     });
+    wireCategoryPicker(modalBody, defaultCat);
   }
 
   function openEditItemModal(item) {
@@ -257,10 +303,9 @@
         </div>
         <div class="field-row">
           <div class="field">
-            <label>分類</label>
-            <select name="category">
-              ${CATEGORIES.map((c) => `<option value="${esc(c)}" ${item.category === c ? "selected" : ""}>${esc(c)}</option>`).join("")}
-            </select>
+            <label>專輯／分類</label>
+            <select id="catPickerSel">${categoryPickerOptionsHtml(item.category)}</select>
+            <input name="category" id="catTextInput" value="${esc(item.category)}" placeholder="例如：迷你6 / 新專輯 / 雜誌" hidden />
           </div>
           <div class="field">
             <label>二補</label>
@@ -298,6 +343,7 @@
         showToast("已更新通路設定", { undoable: true });
       },
     });
+    wireCategoryPicker(modalBody, item.category);
     const delBtn = modalFoot.querySelector("#delItemBtn");
     if (delBtn) {
       delBtn.onclick = () => {
@@ -1097,12 +1143,23 @@
     const bbErbu = bbSummary.reduce((a, b) => a + b.erbuTotal, 0);
     const bbArr = bbSummary.reduce((a, b) => a + b.arrivedQty, 0);
 
+    const existingCats = Array.from(
+      new Set(allStats.map((st) => String(st.item.category || "").trim() || "未分類"))
+    ).sort((a, b) => a.localeCompare(b, "zh-Hant"));
+    if (ui.overviewCategory !== "all" && !existingCats.includes(ui.overviewCategory)) {
+      ui.overviewCategory = "all";
+    }
+
     const q = ui.overviewSearch.trim().toLowerCase();
     const filtered = allStats.filter((st) => {
+      if (ui.overviewCategory !== "all" && (String(st.item.category || "").trim() || "未分類") !== ui.overviewCategory) {
+        return false;
+      }
       if (q) {
         const hit =
           st.item.name.toLowerCase().includes(q) ||
           st.item.source.toLowerCase().includes(q) ||
+          st.item.category.toLowerCase().includes(q) ||
           st.supplySummary.toLowerCase().includes(q);
         if (!hit) return false;
       }
@@ -1207,16 +1264,22 @@
         <div class="control-deck-bottom">
           <div class="search-box">
             <span class="search-icon">${svgIcon("search")}</span>
-            <input type="search" id="ovSearchInput" placeholder="搜尋通路、貨源..." value="${esc(ui.overviewSearch)}" />
+            <input type="search" id="ovSearchInput" placeholder="搜尋通路、貨源、專輯..." value="${esc(ui.overviewSearch)}" />
           </div>
-          <span class="field-hint" style="font-weight:600;">顯示 ${filtered.length} / ${allStats.length} 個通路 · 點任一項目管理貨源與車員</span>
+          <div class="deck-actions">
+            <select class="filter-select" id="ovCategorySel" aria-label="篩選專輯或分類">
+              <option value="all">所有專輯／分類</option>
+              ${existingCats.map((c) => `<option value="${esc(c)}" ${ui.overviewCategory === c ? "selected" : ""}>${esc(c)}</option>`).join("")}
+            </select>
+            <span class="field-hint" style="font-weight:600;">顯示 ${filtered.length} / ${allStats.length}</span>
+          </div>
         </div>
       </div>
 
       <div class="section-banner compact">
         <div class="section-banner-left">
           <span class="section-banner-en">Items</span>
-          <span class="section-banner-zh">DEAD:ALIVE 通路進度</span>
+          <span class="section-banner-zh">${ui.overviewCategory === "all" ? "全部通路進度" : `${esc(ui.overviewCategory)} 通路進度`}</span>
         </div>
         <span class="section-banner-meta">${filtered.length} 項</span>
       </div>
@@ -1234,7 +1297,7 @@
                 return `
                   <button class="item-tile ${isDone ? "faded" : ""}" data-open-item="${esc(st.item.name)}" type="button">
                     <div class="item-tile-cap ${capCls}">
-                      <span class="item-tile-cat">${esc(st.item.category || "DEAD:ALIVE")}</span>
+                      <span class="item-tile-cat">${esc(st.item.category || "未分類")}</span>
                       ${st.item.erbu === "需二補" ? `<span class="erbu-flag">需二補</span>` : statusBadge(st.socStatus !== "-" ? st.socStatus : st.grpStatus)}
                     </div>
                     <div class="item-tile-body">
@@ -1377,6 +1440,10 @@
     root.querySelectorAll("[data-ov-filter]").forEach((btn) => {
       btn.onclick = () => { ui.overviewFilter = btn.dataset.ovFilter; render(); };
     });
+    const ovCatSel = root.querySelector("#ovCategorySel");
+    if (ovCatSel) {
+      ovCatSel.onchange = (e) => { ui.overviewCategory = e.target.value; render(); };
+    }
     root.querySelectorAll("[data-open-item]").forEach((el) => {
       el.onclick = () => openDrawer(el.dataset.openItem);
     });
@@ -1918,7 +1985,7 @@
       <div class="auth-gate-wrap">
         <div class="auth-gate-card">
           <div class="auth-gate-head">
-            <div class="auth-gate-icon"><img src="./icon.png?v=8" alt="小哈比車車" /></div>
+            <div class="auth-gate-icon"><img src="./icon.png?v=9" alt="小哈比車車" /></div>
             <h1 class="auth-gate-title">小哈比車車</h1>
             <p class="auth-gate-sub">私人拼車後台 · 輸入你的 Apps Script 網址與密碼，即時同步 ⭐️✨🌟💫</p>
           </div>
