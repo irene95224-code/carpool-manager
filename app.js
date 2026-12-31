@@ -394,6 +394,8 @@
     });
   }
 
+  const CORE_BINGBING_BUYERS = ["羊", "姐", "姊", "信瑋", "姿螢", "軒", "寒", "溜", "綵"];
+
   function getGroupedBuyers() {
     const bbSet = new Set();
     const socSet = new Set();
@@ -407,6 +409,9 @@
       else if (o.channel === "koca") kocaSet.add(name);
       else otherSet.add(name);
     });
+    // Ensure 冰冰群 members never leak into 社群 dropdown/chips even if a row was mis-tagged
+    for (const n of bbSet) socSet.delete(n);
+    for (const n of CORE_BINGBING_BUYERS) socSet.delete(n);
     const sortZh = (arr) => arr.sort((a, b) => a.localeCompare(b, "zh-Hant"));
     return {
       bingbing: sortZh(Array.from(bbSet)),
@@ -1913,7 +1918,7 @@
       <div class="auth-gate-wrap">
         <div class="auth-gate-card">
           <div class="auth-gate-head">
-            <div class="auth-gate-icon"><img src="./icon.png?v=7" alt="小哈比車車" /></div>
+            <div class="auth-gate-icon"><img src="./icon.png?v=8" alt="小哈比車車" /></div>
             <h1 class="auth-gate-title">小哈比車車</h1>
             <p class="auth-gate-sub">私人拼車後台 · 輸入你的 Apps Script 網址與密碼，即時同步 ⭐️✨🌟💫</p>
           </div>
