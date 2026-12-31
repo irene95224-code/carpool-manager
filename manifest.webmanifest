@@ -1,0 +1,10 @@
+{
+  "name": "DEAD:ALIVE 拼車管理",
+  "short_name": "拼車管理",
+  "description": "免費、離線可用、長期存檔的拼車進度與對帳管理工具",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#7ec8e8",
+  "lang": "zh-Hant-TW"
+}
