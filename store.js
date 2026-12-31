@@ -508,6 +508,24 @@
 
       const bestRank = Math.min(statusRank(socStatus), statusRank(grpStatus));
 
+      // Self-keep (自留) tracking: after 社群 & 冰冰群 priority
+      const selfOrderQty = orders
+        .filter((o) => o.channel === "自留")
+        .reduce((acc, o) => acc + (Number(o.qty) || 0), 0);
+      const selfQty = Math.max(selfOrderQty, remaining !== null && remaining > 0 ? remaining : 0);
+      const selfArrivedQty = selfQty > 0 ? Math.min(selfQty, Math.max(0, arr - need)) : 0;
+      let selfStatus = "-";
+      if (selfQty > 0) {
+        const selfNeed = need + selfQty;
+        if (arr >= selfNeed) selfStatus = "已到貨";
+        else if (arr > need) selfStatus = "部分到貨";
+        else if (way >= selfNeed) selfStatus = "集運處理中";
+        else if (sel >= selfNeed) selfStatus = "賣家處理中";
+        else if (ord >= selfNeed) selfStatus = "已下單";
+        else if (totalSupply > 0) selfStatus = "已喊單";
+      }
+      const selfRank = statusRank(selfStatus);
+
       // Sales / Cost / Profit
       const hasAnyPrice = item.groupPrice !== null || item.socialPrice !== null;
       const sales = hasAnyPrice
@@ -550,6 +568,11 @@
         socStatus,
         grpStatus,
         bestRank,
+        selfOrderQty,
+        selfQty,
+        selfArrivedQty,
+        selfStatus,
+        selfRank,
         sales,
         cost,
         profit,

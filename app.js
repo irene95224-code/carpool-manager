@@ -13,7 +13,7 @@
   const ui = {
     tab: "overview",
     overviewSearch: "",
-    overviewFilter: "all", // all | action | arrived | pending | done
+    overviewFilter: "all", // all | self | arrived | action | pending | done
     overviewCategory: "all",
     overviewView: "table", // table | cards
     supplySearch: "",
@@ -1201,6 +1201,7 @@
       ui.overviewCategory = "all";
     }
 
+    const selfCount = allStats.filter((st) => st.selfQty > 0).length;
     const q = ui.overviewSearch.trim().toLowerCase();
     const filtered = allStats.filter((st) => {
       if (ui.overviewCategory !== "all" && (String(st.item.category || "").trim() || "未分類") !== ui.overviewCategory) {
@@ -1214,12 +1215,22 @@
           st.supplySummary.toLowerCase().includes(q);
         if (!hit) return false;
       }
+      if (ui.overviewFilter === "self") return st.selfQty > 0;
       if (ui.overviewFilter === "arrived") return st.socStatus === "已到貨" || st.grpStatus === "已到貨";
       if (ui.overviewFilter === "action") return st.atSeller > 0 || st.inTransit > 0 || st.canFulfillSocialNow || st.socStatus === "部分到貨" || st.grpStatus === "部分到貨";
       if (ui.overviewFilter === "pending") return st.socStatus === "已下單" || st.grpStatus === "已下單" || st.socStatus === "已喊單";
       if (ui.overviewFilter === "done") return st.socStatus === "已發貨完畢" && (st.grpStatus === "已發貨完畢" || st.grpStatus === "-");
       return true;
     });
+    const isSelfView = ui.overviewFilter === "self";
+    if (isSelfView) {
+      filtered.sort((a, b) => {
+        if (a.selfRank !== b.selfRank) return a.selfRank - b.selfRank;
+        return a.item.name.localeCompare(b.item.name, "zh-Hant");
+      });
+    }
+    const selfTotalQty = isSelfView ? filtered.reduce((acc, st) => acc + st.selfQty, 0) : 0;
+    const selfTotalArr = isSelfView ? filtered.reduce((acc, st) => acc + st.selfArrivedQty, 0) : 0;
 
     root.innerHTML = `
       <div class="section-banner">
@@ -1299,12 +1310,13 @@
           <div class="deck-tabs">
             ${[
               ["all", "全部"],
+              ["self", "自留"],
               ["arrived", "已到貨"],
               ["action", "待處理"],
               ["pending", "已下單"],
               ["done", "已結案"],
             ].map(([k, lbl]) => `
-              <button class="filter-pill ${ui.overviewFilter === k ? "active" : ""}" data-ov-filter="${k}">${lbl}</button>
+              <button class="filter-pill ${ui.overviewFilter === k ? "active" : ""}" data-ov-filter="${k}">${lbl}${k === "self" ? ` <span class="pill-count">${selfCount}</span>` : ""}</button>
             `).join("")}
           </div>
           <div class="view-toggle" role="group" aria-label="檢視模式">
@@ -1330,9 +1342,9 @@
       <div class="section-banner compact">
         <div class="section-banner-left">
           <span class="section-banner-en">Items</span>
-          <span class="section-banner-zh">${ui.overviewCategory === "all" ? "全部通路進度" : `${esc(ui.overviewCategory)} 通路進度`}</span>
+          <span class="section-banner-zh">${isSelfView ? (ui.overviewCategory === "all" ? "自留品項" : `${esc(ui.overviewCategory)} 自留品項`) : (ui.overviewCategory === "all" ? "全部通路進度" : `${esc(ui.overviewCategory)} 通路進度`)}</span>
         </div>
-        <span class="section-banner-meta">${filtered.length} 項</span>
+        <span class="section-banner-meta">${isSelfView ? `${filtered.length} 項 · 共 ${selfTotalQty} 張（已到 ${selfTotalArr}）` : `${filtered.length} 項`}</span>
       </div>
 
       ${ui.overviewView === "cards" ? `
@@ -1340,6 +1352,32 @@
           ${filtered.length === 0 ? `<div class="panel empty-state">找不到符合條件的通路</div>` : `
             <div class="items-grid">
               ${filtered.map((st) => {
+                if (isSelfView) {
+                  const isArr = st.selfStatus === "已到貨";
+                  const isPart = st.selfStatus === "部分到貨";
+                  const capCls = isArr ? "arrived" : isPart ? "partial" : "";
+                  return `
+                    <button class="item-tile" data-open-item="${esc(st.item.name)}" type="button">
+                      <div class="item-tile-cap ${capCls}">
+                        <span class="item-tile-cat">${esc(st.item.category || "未分類")}</span>
+                        ${st.item.erbu === "需二補" ? `<span class="erbu-flag">需二補</span>` : statusBadge(st.selfStatus)}
+                      </div>
+                      <div class="item-tile-body">
+                        <div class="item-tile-title">${esc(st.item.name)}</div>
+                        <div class="item-tile-statuses">
+                          <span>自留 ${statusBadge(st.selfStatus)}</span>
+                        </div>
+                        <div class="item-tile-metrics">
+                          <span>自留 <b>${st.selfQty} 張</b></span>
+                          <span>已到 <b>${st.selfArrivedQty} 張</b></span>
+                        </div>
+                        <div class="item-tile-foot">
+                          ${st.supplySummary === "✅ 全到" ? `<span style="color:var(--mint-fg);font-weight:700;">✅ 全部到貨</span>` : esc(st.supplySummary || "點擊檢視或新增貨源")}
+                        </div>
+                      </div>
+                    </button>
+                  `;
+                }
                 const isDone = st.socStatus === "已發貨完畢" && (st.grpStatus === "已發貨完畢" || st.grpStatus === "-");
                 const isArrived = st.socStatus === "已到貨" || st.grpStatus === "已到貨";
                 const isPartial = st.socStatus === "部分到貨" || st.grpStatus === "部分到貨";
@@ -1372,6 +1410,41 @@
               }).join("")}
             </div>
           `}
+        </div>
+      ` : isSelfView ? `
+        <!-- Desktop Self-Keep Table -->
+        <div class="panel desktop-table-panel">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>通路名稱</th>
+                  <th>專輯／分類</th>
+                  <th class="center">自留進度</th>
+                  <th class="center">自留張數</th>
+                  <th>貨源追蹤</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filtered.length === 0 ? `<tr><td colspan="5" class="empty-state">找不到符合條件的自留品項</td></tr>` : filtered.map((st) => `
+                  <tr class="clickable" data-open-item="${esc(st.item.name)}">
+                    <td>
+                      <div class="item-cell-name">
+                        <span>${esc(st.item.name)}</span>
+                        ${st.item.erbu === "需二補" ? `<span class="erbu-flag">需二補</span>` : ""}
+                      </div>
+                    </td>
+                    <td style="font-size:12px;color:var(--ink-secondary);">${esc(st.item.category || "未分類")}</td>
+                    <td class="center">${statusBadge(st.selfStatus)}</td>
+                    <td class="center"><b>${st.selfArrivedQty}</b> / ${st.selfQty}</td>
+                    <td style="font-size:12px;color:var(--ink-secondary);max-width:280px;">
+                      ${st.supplySummary === "✅ 全到" ? `<span style="color:var(--mint-fg);font-weight:700;">✅ 全到</span>` : esc(st.supplySummary)}
+                    </td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
         </div>
       ` : `
         <!-- Desktop Table -->
@@ -1421,6 +1494,23 @@
       <!-- Mobile Cards -->
       <div class="mobile-cards">
         ${filtered.length === 0 ? `<div class="panel empty-state">找不到符合條件的通路</div>` : filtered.map((st) => {
+          if (isSelfView) {
+            return `
+              <div class="m-card" data-open-item="${esc(st.item.name)}" style="cursor:pointer;">
+                <div class="m-card-top">
+                  <div class="m-card-title">${esc(st.item.name)} ${st.item.erbu === "需二補" ? `<span class="erbu-flag">需二補</span>` : ""}</div>
+                  <span class="field-hint">›</span>
+                </div>
+                <div class="m-card-row" style="justify-content:flex-start;gap:8px;">
+                  <span>自留 ${statusBadge(st.selfStatus)}</span>
+                </div>
+                <div class="m-card-metrics">
+                  <span>自留 <b>${st.selfQty} 張</b> · 已到 <b>${st.selfArrivedQty} 張</b></span>
+                </div>
+                ${st.supplySummary ? `<div style="font-size:12px;color:var(--ink-secondary);">${st.supplySummary === "✅ 全到" ? `<span style="color:var(--mint-fg);font-weight:700;">✅ 全到</span>` : esc(st.supplySummary)}</div>` : ""}
+              </div>
+            `;
+          }
           const isDone = st.socStatus === "已發貨完畢" && (st.grpStatus === "已發貨完畢" || st.grpStatus === "-");
           const remCls = st.remaining === null ? "rem-zero" : st.remaining < 0 ? "rem-neg" : st.remaining === 0 ? "rem-zero" : "rem-pos";
           return `
@@ -2011,7 +2101,7 @@
       <div class="auth-gate-wrap">
         <div class="auth-gate-card">
           <div class="auth-gate-head">
-            <div class="auth-gate-icon"><img src="./icon.png?v=15" alt="小哈比車車" /></div>
+            <div class="auth-gate-icon"><img src="./icon.png?v=16" alt="小哈比車車" /></div>
             <h1 class="auth-gate-title">小哈比車車</h1>
             <p class="auth-gate-sub">私人拼車後台</p>
           </div>
