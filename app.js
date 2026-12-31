@@ -28,7 +28,51 @@
     activeDrawerItem: null,
   };
 
+  // Global IME (注音/組字) guard so background re-renders never break character selection
+  let isImeComposing = false;
+  let pendingRenderAfterIme = false;
+  document.addEventListener("compositionstart", () => {
+    isImeComposing = true;
+  });
+  document.addEventListener("compositionend", () => {
+    isImeComposing = false;
+    if (pendingRenderAfterIme) {
+      pendingRenderAfterIme = false;
+      render();
+    }
+  });
+
   // ---- Utilities ----
+  function wireSearchInput(inputEl, onValueChange) {
+    if (!inputEl) return;
+    let localComposing = false;
+    const commit = () => {
+      const val = inputEl.value;
+      const pos = inputEl.selectionStart;
+      const id = inputEl.id;
+      onValueChange(val);
+      render();
+      const next = document.getElementById(id);
+      if (next) {
+        next.focus();
+        if (typeof pos === "number") {
+          try { next.setSelectionRange(pos, pos); } catch {}
+        }
+      }
+    };
+    inputEl.addEventListener("compositionstart", () => {
+      localComposing = true;
+    });
+    inputEl.addEventListener("compositionend", () => {
+      localComposing = false;
+      commit();
+    });
+    inputEl.addEventListener("input", (e) => {
+      if (localComposing || (e && e.isComposing)) return;
+      commit();
+    });
+  }
+
   function esc(str) {
     return String(str ?? "")
       .replace(/&/g, "&amp;")
@@ -618,7 +662,11 @@
     };
 
     chSel.addEventListener("change", renderChips);
-    ta.addEventListener("input", renderChips);
+    ta.addEventListener("compositionend", renderChips);
+    ta.addEventListener("input", (e) => {
+      if (e && e.isComposing) return;
+      renderChips();
+    });
     if (toggleAllBtn) {
       toggleAllBtn.onclick = () => {
         showAll = !showAll;
@@ -663,7 +711,11 @@
         hintBar.hidden = true;
       }
     };
-    nameInput.addEventListener("input", check);
+    nameInput.addEventListener("compositionend", check);
+    nameInput.addEventListener("input", (e) => {
+      if (e && e.isComposing) return;
+      check();
+    });
     chSel.addEventListener("change", check);
     switchBtn.onclick = () => {
       chSel.value = "冰冰群";
@@ -1429,14 +1481,7 @@
         showToast("已改為「已申請在路上」", { undoable: true });
       };
     });
-    const si = root.querySelector("#ovSearchInput");
-    si.addEventListener("input", () => {
-      ui.overviewSearch = si.value;
-      const pos = si.selectionStart;
-      render();
-      const next = document.getElementById("ovSearchInput");
-      if (next) { next.focus(); next.setSelectionRange(pos, pos); }
-    });
+    wireSearchInput(root.querySelector("#ovSearchInput"), (v) => { ui.overviewSearch = v; });
     root.querySelectorAll("[data-ov-filter]").forEach((btn) => {
       btn.onclick = () => { ui.overviewFilter = btn.dataset.ovFilter; render(); };
     });
@@ -1565,14 +1610,7 @@
     `;
 
     root.querySelector("#supAddBtn").onclick = () => openAddSupplyModal();
-    const si = root.querySelector("#supSearchInput");
-    si.addEventListener("input", () => {
-      ui.supplySearch = si.value;
-      const pos = si.selectionStart;
-      render();
-      const next = document.getElementById("supSearchInput");
-      if (next) { next.focus(); next.setSelectionRange(pos, pos); }
-    });
+    wireSearchInput(root.querySelector("#supSearchInput"), (v) => { ui.supplySearch = v; });
     root.querySelector("#supSupplierSel").onchange = (e) => { ui.supplySupplier = e.target.value; render(); };
     root.querySelectorAll("[data-sup-filter]").forEach((btn) => {
       btn.onclick = () => { ui.supplyStatus = btn.dataset.supFilter; render(); };
@@ -1931,14 +1969,7 @@
 
     root.querySelector("#ordAddBtn").onclick = () => openAddOrderModal();
     root.querySelector("#ordBatchBtn").onclick = () => openBatchOrdersModal();
-    const si = root.querySelector("#ordSearchInput");
-    si.addEventListener("input", () => {
-      ui.orderSearch = si.value;
-      const pos = si.selectionStart;
-      render();
-      const next = document.getElementById("ordSearchInput");
-      if (next) { next.focus(); next.setSelectionRange(pos, pos); }
-    });
+    wireSearchInput(root.querySelector("#ordSearchInput"), (v) => { ui.orderSearch = v; });
     root.querySelector("#ordChannelSel").onchange = (e) => { ui.orderChannel = e.target.value; render(); };
     root.querySelector("#ordPaySel").onchange = (e) => { ui.orderPay = e.target.value; render(); };
     root.querySelector("#ordShipSel").onchange = (e) => { ui.orderShip = e.target.value; render(); };
@@ -1985,7 +2016,7 @@
       <div class="auth-gate-wrap">
         <div class="auth-gate-card">
           <div class="auth-gate-head">
-            <div class="auth-gate-icon"><img src="./icon.png?v=9" alt="小哈比車車" /></div>
+            <div class="auth-gate-icon"><img src="./icon.png?v=10" alt="小哈比車車" /></div>
             <h1 class="auth-gate-title">小哈比車車</h1>
             <p class="auth-gate-sub">私人拼車後台 · 輸入你的 Apps Script 網址與密碼，即時同步 ⭐️✨🌟💫</p>
           </div>
@@ -2424,7 +2455,14 @@
     });
   }
 
-  store.subscribe(() => render());
+  store.subscribe(() => {
+    if (isImeComposing) {
+      pendingRenderAfterIme = true;
+      updateBadges();
+      return;
+    }
+    render();
+  });
 
   async function boot() {
     const consumedMagic = store.tryConsumeMagicSetupHash();
