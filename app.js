@@ -109,6 +109,18 @@
     return status === "已申請在路上" ? "在路上" : status;
   }
 
+  function supplyStageControlHtml(s) {
+    const nextSt = getNextSupplyStatus(s.status);
+    return `
+      <div class="sup-stage-ctrl">
+        <select class="sup-status-select st-${esc(s.status)}" data-sup-sel="${esc(s.id)}" aria-label="${esc(s.itemName)} 貨源進度">
+          ${SUPPLY_STATUSES.map((lbl) => `<option value="${esc(lbl)}" ${s.status === lbl ? "selected" : ""}>${esc(lbl)}</option>`).join("")}
+        </select>
+        ${nextSt ? `<button type="button" class="btn btn-soft btn-sm" data-adv-sup="${esc(s.id)}" data-adv-st="${esc(nextSt)}">→ ${esc(shortSupplyStage(nextSt))}</button>` : ""}
+      </div>
+    `;
+  }
+
   function supBadge(st) {
     return `<span class="badge sup-badge-${esc(st)}">${esc(st)}</span>`;
   }
@@ -1077,9 +1089,7 @@
             <button class="btn btn-soft btn-sm" id="drAddSupBtn">＋ 新增進貨</button>
           </div>
         </div>
-        ${st.supplies.length === 0 ? `<div class="field-hint">尚未新增任何貨源批次</div>` : st.supplies.map((s) => {
-          const nextSt = getNextSupplyStatus(s.status);
-          return `
+        ${st.supplies.length === 0 ? `<div class="field-hint">尚未新增任何貨源批次</div>` : st.supplies.map((s) => `
           <div class="drawer-item-row">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
               <div>
@@ -1088,19 +1098,13 @@
                 ${s.note ? `<div class="field-hint">${esc(s.note)}</div>` : ""}
               </div>
               <div style="display:flex;gap:4px;flex-wrap:wrap;">
-                ${nextSt ? `<button class="btn btn-soft btn-sm" data-adv-sup="${esc(s.id)}" data-adv-st="${esc(nextSt)}">→ ${esc(shortSupplyStage(nextSt))}</button>` : ""}
                 ${s.qty > 1 ? `<button class="btn btn-secondary btn-sm" data-split-sup="${esc(s.id)}">✂️ 拆批</button>` : ""}
                 <button class="btn btn-icon btn-sm" data-del-sup="${esc(s.id)}" title="刪除此批">🗑</button>
               </div>
             </div>
-            <div class="status-pills">
-              ${SUPPLY_STATUSES.map((lbl) => `
-                <button class="st-tap ${s.status === lbl ? `active st-${lbl}` : ""}" data-sup-id="${esc(s.id)}" data-sup-st="${esc(lbl)}">${esc(lbl)}</button>
-              `).join("")}
-            </div>
+            ${supplyStageControlHtml(s)}
           </div>
-        `;
-        }).join("")}
+        `).join("")}
       </section>
 
       <section>
@@ -1171,12 +1175,10 @@
       };
     });
 
-    drawerBody.querySelectorAll("[data-sup-id]").forEach((btn) => {
-      btn.onclick = () => {
-        const supId = btn.dataset.supId;
-        const newSt = btn.dataset.supSt;
-        store.updateSupply(supId, { status: newSt });
-        showToast(`貨源進度已更新為「${newSt}」`, { undoable: true });
+    drawerBody.querySelectorAll("[data-sup-sel]").forEach((sel) => {
+      sel.onchange = () => {
+        store.updateSupply(sel.dataset.supSel, { status: sel.value });
+        showToast(`貨源進度已更新為「${sel.value}」`, { undoable: true });
       };
     });
     drawerBody.querySelectorAll("[data-split-sup]").forEach((btn) => {
@@ -1640,24 +1642,16 @@
               ${list.length === 0 ? `<tr><td colspan="8" class="empty-state">找不到符合的貨源批次</td></tr>` : list.map((s, idx) => {
                 const isRepeat = idx > 0 && list[idx - 1].itemName === s.itemName;
                 const cost = s.rmbPrice ? Math.round(s.qty * s.rmbPrice * store.getExchangeRate() * 10) / 10 : null;
-                const nextSt = getNextSupplyStatus(s.status);
                 return `
                   <tr class="${s.status === "已到貨" ? "faded" : ""}">
                     <td><button class="${isRepeat ? "repeat-fade" : ""}" style="font-weight:${isRepeat ? 400 : 600};text-align:left;" data-open-item="${esc(s.itemName)}">${esc(s.itemName)}</button></td>
                     <td class="center">${esc(s.supplier)}</td>
                     <td class="center tabular"><b>${s.qty}</b></td>
-                    <td>
-                      <div class="status-pills">
-                        ${SUPPLY_STATUSES.map((lbl) => `
-                          <button class="st-tap ${s.status === lbl ? `active st-${lbl}` : ""}" data-sup-id="${esc(s.id)}" data-sup-st="${esc(lbl)}">${esc(lbl)}</button>
-                        `).join("")}
-                      </div>
-                    </td>
+                    <td>${supplyStageControlHtml(s)}</td>
                     <td class="num">${s.rmbPrice ?? ""}</td>
                     <td class="num">${cost ? fmtNum(cost) : ""}</td>
                     <td style="font-size:12px;color:var(--ink-secondary);">${esc(s.note)}</td>
                     <td class="center" style="white-space:nowrap;">
-                      ${nextSt ? `<button class="btn btn-soft btn-sm" data-adv-sup="${esc(s.id)}" data-adv-st="${esc(nextSt)}" title="推進至「${esc(nextSt)}」">→ ${esc(shortSupplyStage(nextSt))}</button>` : ""}
                       ${s.qty > 1 ? `<button class="btn btn-secondary btn-sm" data-split-sup="${esc(s.id)}">✂️</button>` : ""}
                       <button class="btn btn-icon btn-sm" data-del-sup="${esc(s.id)}" title="刪除">🗑</button>
                     </td>
@@ -1670,28 +1664,18 @@
       </div>
 
       <div class="mobile-cards">
-        ${list.length === 0 ? `<div class="panel empty-state">找不到符合的貨源批次</div>` : list.map((s) => {
-          const nextSt = getNextSupplyStatus(s.status);
-          return `
+        ${list.length === 0 ? `<div class="panel empty-state">找不到符合的貨源批次</div>` : list.map((s) => `
           <div class="m-card ${s.status === "已到貨" ? "faded" : ""}">
             <div class="m-card-top">
               <div>
                 <div class="m-card-title" data-open-item="${esc(s.itemName)}" style="cursor:pointer;">${esc(s.itemName)}</div>
                 <div class="field-hint">${esc(s.supplier)} · <b>${s.qty}</b> 張${s.rmbPrice ? ` · ${s.rmbPrice} RMB` : ""}${s.note ? ` · ${esc(s.note)}` : ""}</div>
               </div>
-              <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
-                ${nextSt ? `<button class="btn btn-soft btn-sm" data-adv-sup="${esc(s.id)}" data-adv-st="${esc(nextSt)}">→ ${esc(shortSupplyStage(nextSt))}</button>` : ""}
-                ${s.qty > 1 ? `<button class="btn btn-secondary btn-sm" data-split-sup="${esc(s.id)}">✂️ 拆批</button>` : ""}
-              </div>
+              ${s.qty > 1 ? `<button class="btn btn-secondary btn-sm" data-split-sup="${esc(s.id)}">✂️ 拆批</button>` : ""}
             </div>
-            <div class="status-pills">
-              ${SUPPLY_STATUSES.map((lbl) => `
-                <button class="st-tap ${s.status === lbl ? `active st-${lbl}` : ""}" data-sup-id="${esc(s.id)}" data-sup-st="${esc(lbl)}">${esc(lbl)}</button>
-              `).join("")}
-            </div>
+            ${supplyStageControlHtml(s)}
           </div>
-        `;
-        }).join("")}
+        `).join("")}
       </div>
       </section>
     `;
@@ -1705,10 +1689,10 @@
     root.querySelectorAll("[data-open-item]").forEach((el) => {
       el.onclick = () => openDrawer(el.dataset.openItem);
     });
-    root.querySelectorAll("[data-sup-id]").forEach((btn) => {
-      btn.onclick = () => {
-        store.updateSupply(btn.dataset.supId, { status: btn.dataset.supSt });
-        showToast(`進度已改為「${btn.dataset.supSt}」`, { undoable: true });
+    root.querySelectorAll("[data-sup-sel]").forEach((sel) => {
+      sel.onchange = () => {
+        store.updateSupply(sel.dataset.supSel, { status: sel.value });
+        showToast(`進度已改為「${sel.value}」`, { undoable: true });
       };
     });
     root.querySelectorAll("[data-adv-sup]").forEach((btn) => {
@@ -2107,7 +2091,7 @@
       <div class="auth-gate-wrap">
         <div class="auth-gate-card">
           <div class="auth-gate-head">
-            <div class="auth-gate-icon"><img src="./icon.png?v=21" alt="小哈比車車" /></div>
+            <div class="auth-gate-icon"><img src="./icon.png?v=22" alt="小哈比車車" /></div>
             <h1 class="auth-gate-title">小哈比車車</h1>
             <p class="auth-gate-sub">私人拼車後台</p>
           </div>

@@ -1668,6 +1668,61 @@ table.data-table tbody tr:last-child td {
 .st-tap.active.st-已申請在路上 { background: #dcfce7; color: #15803d; border-color: #86efac; }
 .st-tap.active.st-已到貨 { background: #94a3b8; color: #ffffff; border-color: #94a3b8; }
 
+.sup-stage-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sup-status-select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  min-height: 30px;
+  padding: 4px 26px 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 10px 10px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23455074' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
+  transition: filter 0.12s ease, box-shadow 0.12s ease;
+}
+
+.sup-status-select::-ms-expand {
+  display: none;
+}
+
+.sup-status-select::picker-icon {
+  display: none;
+}
+
+.sup-status-select:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(126, 184, 218, 0.28);
+}
+
+.sup-status-select.st-已喊單 { background-color: #f3eef8; color: #6f4ea3; border-color: #d5c4ec; }
+.sup-status-select.st-已下單 {
+  background-color: #334155;
+  color: #ffffff;
+  border-color: #334155;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
+}
+.sup-status-select.st-賣家已收 { background-color: #dbeafe; color: #1d4ed8; border-color: #93c5fd; }
+.sup-status-select.st-已申請在路上 { background-color: #dcfce7; color: #15803d; border-color: #86efac; }
+.sup-status-select.st-已到貨 {
+  background-color: #94a3b8;
+  color: #ffffff;
+  border-color: #94a3b8;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
+}
+
 /* ---- Slide-over Drawer ---- */
 .drawer-backdrop {
   position: fixed;
@@ -2232,5 +2287,16 @@ dialog.modal::backdrop {
     min-height: 31px;
     padding: 4px 10px;
     font-size: 12px;
+  }
+
+  .sup-stage-ctrl {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .sup-status-select {
+    min-height: 34px;
+    font-size: 12.5px;
+    padding: 5px 28px 5px 12px;
   }
 }
