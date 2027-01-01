@@ -25,6 +25,7 @@
     orderChannel: "all",
     orderPay: "all",
     orderShip: "all",
+    selectedOrderIds: new Set(),
     syncPreview: "dj", // dj | dj_buyers | bb
     syncPreviewSearch: "",
     activeDrawerItem: null,
@@ -1568,11 +1569,13 @@
         return false;
       }
       if (q) {
+        const buyerHit = st.orders.some((o) => String(o.buyer || "").toLowerCase().includes(q));
         const hit =
           st.item.name.toLowerCase().includes(q) ||
           st.item.source.toLowerCase().includes(q) ||
           st.item.category.toLowerCase().includes(q) ||
-          st.supplySummary.toLowerCase().includes(q);
+          st.supplySummary.toLowerCase().includes(q) ||
+          buyerHit;
         if (!hit) return false;
       }
       const isDone =
@@ -1670,7 +1673,7 @@
         <div class="control-deck-bottom">
           <div class="search-box">
             <span class="search-icon">${svgIcon("search")}</span>
-            <input type="search" id="ovSearchInput" placeholder="搜尋通路、貨源、專輯..." value="${esc(ui.overviewSearch)}" />
+            <input type="search" id="ovSearchInput" placeholder="搜尋通路、買家、貨源、專輯..." value="${esc(ui.overviewSearch)}" />
           </div>
           <div class="deck-actions">
             <select class="filter-select" id="ovCategorySel" aria-label="篩選專輯或分類">
@@ -1698,6 +1701,10 @@
                       </div>
                       <div class="item-tile-body">
                         <div class="item-tile-title">${esc(st.item.name)}</div>
+                        ${q ? (() => {
+                          const buyers = [...new Set(st.orders.filter((o) => String(o.buyer || "").toLowerCase().includes(q)).map((o) => o.buyer))];
+                          return buyers.length ? `<div class="buyer-match-hint">符合買家：${esc(buyers.join("、"))}</div>` : "";
+                        })() : ""}
                         <div class="item-tile-statuses">
                           <span>自留 ${statusBadge(st.selfStatus)}</span>
                         </div>
@@ -1725,6 +1732,10 @@
                     </div>
                     <div class="item-tile-body">
                       <div class="item-tile-title">${esc(st.item.name)}</div>
+                      ${q ? (() => {
+                        const buyers = [...new Set(st.orders.filter((o) => String(o.buyer || "").toLowerCase().includes(q)).map((o) => o.buyer))];
+                        return buyers.length ? `<div class="buyer-match-hint">符合買家：${esc(buyers.join("、"))}</div>` : "";
+                      })() : ""}
                       <div class="item-tile-statuses">
                         <span>社群 ${statusBadge(st.socStatus)}</span>
                         <span>群組 ${statusBadge(st.grpStatus)}</span>
@@ -1767,6 +1778,10 @@
                         <span>${esc(st.item.name)}</span>
                         ${st.item.erbu === "需二補" ? `<span class="erbu-flag">需二補</span>` : ""}
                       </div>
+                      ${q ? (() => {
+                        const buyers = [...new Set(st.orders.filter((o) => String(o.buyer || "").toLowerCase().includes(q)).map((o) => o.buyer))];
+                        return buyers.length ? `<div class="buyer-match-hint">符合買家：${esc(buyers.join("、"))}</div>` : "";
+                      })() : ""}
                     </td>
                     <td style="font-size:12px;color:var(--ink-secondary);">${esc(st.item.category || "未分類")}</td>
                     <td class="center">${statusBadge(st.selfStatus)}</td>
@@ -1807,6 +1822,10 @@
                           <span>${esc(st.item.name)}</span>
                           ${st.item.erbu === "需二補" ? `<span class="erbu-flag">需二補</span>` : ""}
                         </div>
+                        ${q ? (() => {
+                          const buyers = [...new Set(st.orders.filter((o) => String(o.buyer || "").toLowerCase().includes(q)).map((o) => o.buyer))];
+                          return buyers.length ? `<div class="buyer-match-hint">符合買家：${esc(buyers.join("、"))}</div>` : "";
+                        })() : ""}
                       </td>
                       <td class="center">${statusBadge(st.socStatus)}</td>
                       <td class="center">${statusBadge(st.grpStatus)}</td>
@@ -1835,6 +1854,10 @@
                   <div class="m-card-title">${esc(st.item.name)} ${st.item.erbu === "需二補" ? `<span class="erbu-flag">需二補</span>` : ""}</div>
                   <span class="field-hint">›</span>
                 </div>
+                ${q ? (() => {
+                  const buyers = [...new Set(st.orders.filter((o) => String(o.buyer || "").toLowerCase().includes(q)).map((o) => o.buyer))];
+                  return buyers.length ? `<div class="buyer-match-hint">符合買家：${esc(buyers.join("、"))}</div>` : "";
+                })() : ""}
                 <div class="m-card-row" style="justify-content:flex-start;gap:8px;">
                   <span>自留 ${statusBadge(st.selfStatus)}</span>
                 </div>
@@ -1853,6 +1876,10 @@
                 <div class="m-card-title">${esc(st.item.name)} ${st.item.erbu === "需二補" ? `<span class="erbu-flag">需二補</span>` : ""}</div>
                 <span class="field-hint">›</span>
               </div>
+              ${q ? (() => {
+                const buyers = [...new Set(st.orders.filter((o) => String(o.buyer || "").toLowerCase().includes(q)).map((o) => o.buyer))];
+                return buyers.length ? `<div class="buyer-match-hint">符合買家：${esc(buyers.join("、"))}</div>` : "";
+              })() : ""}
               <div class="m-card-row" style="justify-content:flex-start;gap:8px;">
                 <span>社群 ${statusBadge(st.socStatus)}</span>
                 <span>群組 ${statusBadge(st.grpStatus)}</span>
@@ -2236,6 +2263,12 @@
       if (q && !(o.buyer.toLowerCase().includes(q) || o.itemName.toLowerCase().includes(q) || o.note.toLowerCase().includes(q))) return false;
       return true;
     });
+    const validIds = new Set(store.state.orders.map((o) => o.id));
+    for (const id of ui.selectedOrderIds) {
+      if (!validIds.has(id)) ui.selectedOrderIds.delete(id);
+    }
+    const selCount = ui.selectedOrderIds.size;
+    const allVisibleSelected = list.length > 0 && list.every((o) => ui.selectedOrderIds.has(o.id));
 
     root.innerHTML = `
       <div class="section-banner">
@@ -2270,14 +2303,33 @@
               <option value="all">出貨狀態</option>
               ${SHIP_STATUSES.map((s) => `<option value="${esc(s)}" ${ui.orderShip === s ? "selected" : ""}>${esc(s)}</option>`).join("")}
             </select>
+            ${list.length > 0 ? `
+              <label class="ord-select-all-label">
+                <input type="checkbox" class="ord-chk" id="ordSelectAllMobile" ${allVisibleSelected ? "checked" : ""} />
+                <span>全選</span>
+              </label>
+            ` : ""}
           </div>
         </div>
+        ${selCount > 0 ? `
+          <div class="ord-bulk-bar" id="ordBulkBar">
+            <span class="ord-bulk-count">已選 ${selCount} 筆</span>
+            <div class="ord-bulk-actions">
+              <button type="button" class="btn btn-soft btn-sm" id="ordBulkPaidBtn">標記已付</button>
+              <button type="button" class="btn btn-success btn-sm" id="ordBulkShipBtn">標記已出貨</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="ordBulkClearBtn">取消勾選</button>
+            </div>
+          </div>
+        ` : ""}
 
       <div class="panel desktop-table-panel">
         <div class="table-wrap">
           <table class="data-table">
             <thead>
               <tr>
+                <th class="center" style="width:36px;">
+                  <input type="checkbox" class="ord-chk" id="ordSelectAll" aria-label="全選目前篩選結果" ${allVisibleSelected ? "checked" : ""} />
+                </th>
                 <th>通路名稱</th>
                 <th class="center">管道</th>
                 <th>車員</th>
@@ -2290,7 +2342,7 @@
               </tr>
             </thead>
             <tbody>
-              ${list.length === 0 ? `<tr><td colspan="9" class="empty-state">找不到符合條件的訂單</td></tr>` : list.map((o, idx) => {
+              ${list.length === 0 ? `<tr><td colspan="10" class="empty-state">找不到符合條件的訂單</td></tr>` : list.map((o, idx) => {
                 const eff = store.effectiveOrderProgress(o, statsMap);
                 const dueInfo = store.getEffectiveDue(o, statsMap);
                 const isRepeat = idx > 0 && list[idx - 1].itemName === o.itemName;
@@ -2303,8 +2355,12 @@
                     : dueInfo.source === "missing"
                     ? `<td class="num"><span style="color:var(--danger-fg);font-weight:700;">缺套價</span></td>`
                     : `<td class="num"></td>`;
+                const checked = ui.selectedOrderIds.has(o.id);
                 return `
-                  <tr class="${o.shipStatus === "已出貨" ? "faded" : ""}">
+                  <tr class="${o.shipStatus === "已出貨" ? "faded" : ""} ${checked ? "is-selected" : ""}">
+                    <td class="center">
+                      <input type="checkbox" class="ord-chk" data-ord-chk="${esc(o.id)}" aria-label="選取 ${esc(o.buyer)} 的訂單" ${checked ? "checked" : ""} />
+                    </td>
                     <td><button class="${isRepeat ? "repeat-fade" : ""}" style="font-weight:${isRepeat ? 400 : 600};text-align:left;" data-open-item="${esc(o.itemName)}">${esc(o.itemName)}</button></td>
                     <td class="center">${channelBadgeHtml(o)}</td>
                     <td><strong class="${o.shipStatus === "已出貨" ? "strike" : ""}">${esc(o.buyer)}</strong>${o.spec ? ` <span class="field-hint">${esc(o.spec)}</span>` : ""}</td>
@@ -2339,14 +2395,18 @@
               : dueInfo.source === "missing"
               ? `<span style="font-weight:700;color:var(--danger-fg);">缺套價</span>`
               : "";
+          const checked = ui.selectedOrderIds.has(o.id);
           return `
-            <div class="m-card ${o.shipStatus === "已出貨" ? "faded" : ""}">
+            <div class="m-card ${o.shipStatus === "已出貨" ? "faded" : ""} ${checked ? "is-selected" : ""}">
               <div class="m-card-top">
-                <div>
-                  ${channelBadgeHtml(o)}
-                  <strong class="${o.shipStatus === "已出貨" ? "strike" : ""}" style="margin-left:4px;">${esc(o.buyer)}</strong>
-                  ${o.qty > 1 ? `<span class="field-hint">×${o.qty}</span>` : ""}
-                  <div class="field-hint" style="margin-top:2px;" data-open-item="${esc(o.itemName)}">${esc(o.itemName)} ${o.spec ? `(${esc(o.spec)})` : ""}</div>
+                <div style="display:flex;align-items:flex-start;gap:8px;min-width:0;">
+                  <input type="checkbox" class="ord-chk" data-ord-chk="${esc(o.id)}" aria-label="選取 ${esc(o.buyer)} 的訂單" ${checked ? "checked" : ""} style="margin-top:3px;flex-shrink:0;" />
+                  <div style="min-width:0;">
+                    ${channelBadgeHtml(o)}
+                    <strong class="${o.shipStatus === "已出貨" ? "strike" : ""}" style="margin-left:4px;">${esc(o.buyer)}</strong>
+                    ${o.qty > 1 ? `<span class="field-hint">×${o.qty}</span>` : ""}
+                    <div class="field-hint" style="margin-top:2px;" data-open-item="${esc(o.itemName)}">${esc(o.itemName)} ${o.spec ? `(${esc(o.spec)})` : ""}</div>
+                  </div>
                 </div>
                 ${statusBadge(eff)}
               </div>
@@ -2374,6 +2434,53 @@
     root.querySelector("#ordChannelSel").onchange = (e) => { ui.orderChannel = e.target.value; render(); };
     root.querySelector("#ordPaySel").onchange = (e) => { ui.orderPay = e.target.value; render(); };
     root.querySelector("#ordShipSel").onchange = (e) => { ui.orderShip = e.target.value; render(); };
+
+    const toggleSelectAll = (checked) => {
+      if (checked) {
+        list.forEach((o) => ui.selectedOrderIds.add(o.id));
+      } else {
+        list.forEach((o) => ui.selectedOrderIds.delete(o.id));
+      }
+      render();
+    };
+    const selAllDesk = root.querySelector("#ordSelectAll");
+    if (selAllDesk) selAllDesk.onchange = (e) => toggleSelectAll(e.target.checked);
+    const selAllMob = root.querySelector("#ordSelectAllMobile");
+    if (selAllMob) selAllMob.onchange = (e) => toggleSelectAll(e.target.checked);
+    root.querySelectorAll("[data-ord-chk]").forEach((chk) => {
+      chk.onchange = (e) => {
+        const id = chk.dataset.ordChk;
+        if (e.target.checked) ui.selectedOrderIds.add(id);
+        else ui.selectedOrderIds.delete(id);
+        render();
+      };
+    });
+    const bulkPaidBtn = root.querySelector("#ordBulkPaidBtn");
+    if (bulkPaidBtn) {
+      bulkPaidBtn.onclick = () => {
+        const ids = Array.from(ui.selectedOrderIds);
+        const cnt = store.bulkUpdateOrders(ids, { payStatus: "已付" });
+        ui.selectedOrderIds.clear();
+        showToast(`已將 ${cnt} 筆訂單標記為「已付」`, { undoable: true });
+      };
+    }
+    const bulkShipBtn = root.querySelector("#ordBulkShipBtn");
+    if (bulkShipBtn) {
+      bulkShipBtn.onclick = () => {
+        const ids = Array.from(ui.selectedOrderIds);
+        const cnt = store.bulkUpdateOrders(ids, { shipStatus: "已出貨" });
+        ui.selectedOrderIds.clear();
+        showToast(`已將 ${cnt} 筆訂單標記為「已出貨」`, { undoable: true });
+      };
+    }
+    const bulkClearBtn = root.querySelector("#ordBulkClearBtn");
+    if (bulkClearBtn) {
+      bulkClearBtn.onclick = () => {
+        ui.selectedOrderIds.clear();
+        render();
+      };
+    }
+
     root.querySelectorAll("[data-open-item]").forEach((el) => {
       el.onclick = () => openDrawer(el.dataset.openItem);
     });
@@ -2417,7 +2524,7 @@
       <div class="auth-gate-wrap">
         <div class="auth-gate-card">
           <div class="auth-gate-head">
-            <div class="auth-gate-icon"><img src="./icon.png?v=27" alt="小哈比車車" /></div>
+            <div class="auth-gate-icon"><img src="./icon.png?v=28" alt="小哈比車車" /></div>
             <h1 class="auth-gate-title">小哈比車車</h1>
             <p class="auth-gate-sub">私人拼車後台</p>
           </div>

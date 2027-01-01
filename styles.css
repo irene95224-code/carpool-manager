@@ -2513,6 +2513,76 @@ dialog.modal::backdrop {
   font-size: 13.5px;
 }
 
+/* ---- Buyer Search Match Hint & Order Bulk Action Bar ---- */
+.buyer-match-hint {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-deep);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  border-radius: 5px;
+  padding: 2px 7px;
+  margin-top: 4px;
+  display: inline-block;
+  max-width: 100%;
+}
+
+.ord-chk {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.ord-select-all-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  min-height: 32px;
+}
+
+.ord-bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 14px;
+  background: var(--butter-bg);
+  border-bottom: 1px solid var(--butter-border);
+}
+
+.ord-bulk-count {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--butter-fg);
+}
+
+.ord-bulk-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+table.data-table tbody tr.is-selected {
+  background: #fdf8e1;
+}
+
+.m-card.is-selected {
+  background: #fdf8e1;
+  border-color: var(--butter-border);
+}
+
 /* ---- Responsive Breakpoints ---- */
 @media (max-width: 1080px) {
   .status-chip {

@@ -1448,6 +1448,27 @@
       this.emit();
     }
 
+    bulkUpdateOrders(orderIds, patch) {
+      const idSet = new Set(Array.isArray(orderIds) ? orderIds : []);
+      if (idSet.size === 0) return 0;
+      this.snapshotForUndo();
+      let count = 0;
+      this.state.orders.forEach((o, idx) => {
+        if (!idSet.has(o.id)) return;
+        const next = { ...o, ...patch };
+        if (patch.payStatus === "已付" && patch.due === undefined) {
+          next.due = null;
+        }
+        this.state.orders[idx] = next;
+        count += 1;
+      });
+      if (count === 0) return 0;
+      this.persist();
+      this.scheduleAutoPush();
+      this.emit();
+      return count;
+    }
+
     markBuyerShipped(buyer, channelGroup) {
       const statsMap = this.getAllItemStatsMap();
       this.snapshotForUndo();
