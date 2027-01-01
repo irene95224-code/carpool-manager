@@ -138,6 +138,10 @@
       sparkle: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg>`,
       copy: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
       arrowRight: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>`,
+      edit: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>`,
+      trash: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>`,
+      users: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+      scissors: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M8.12 8.12 12 12"/></svg>`,
     };
     return icons[name] || "";
   }
@@ -1054,21 +1058,27 @@
     const st = store.computeItemStats(ui.activeDrawerItem);
     const statsMap = store.getAllItemStatsMap();
     drawerTitle.textContent = st.item.name;
-    drawerSub.innerHTML = `
-      <span style="font-size:12px;color:var(--ink-secondary);">社群 ${statusBadge(st.socStatus)}</span>
-      <span style="font-size:12px;color:var(--ink-secondary);">群組 ${statusBadge(st.grpStatus)}</span>
-      ${st.item.erbu === "需二補" ? `<span class="erbu-flag">需二補</span>` : ""}
-      <button class="btn btn-secondary btn-sm" id="drEditItemBtn" style="margin-left:auto;">✏️ 編輯通路</button>
-    `;
+    const editBtn = document.getElementById("drEditItemBtn");
+    if (editBtn) {
+      editBtn.innerHTML = `${svgIcon("edit")}<span>編輯</span>`;
+      editBtn.onclick = () => openEditItemModal(st.item);
+    }
+    const subParts = [];
+    if (st.item.category) subParts.push(`<span class="drawer-cat-chip">${esc(st.item.category)}</span>`);
+    if (st.socQty > 0) subParts.push(`<span class="drawer-sub-item">社群 ${statusBadge(st.socStatus)}</span>`);
+    if (st.grpQty > 0) subParts.push(`<span class="drawer-sub-item">群組 ${statusBadge(st.grpStatus)}</span>`);
+    if (st.socQty === 0 && st.grpQty === 0 && st.selfQty > 0) subParts.push(`<span class="drawer-sub-item">自留 ${statusBadge(st.selfStatus)}</span>`);
+    if (st.item.erbu === "需二補") subParts.push(`<span class="erbu-flag">需二補</span>`);
+    drawerSub.innerHTML = subParts.join("");
 
     const remClass = st.remaining === null ? "rem-zero" : st.remaining < 0 ? "rem-neg" : st.remaining === 0 ? "rem-zero" : "rem-pos";
 
     drawerBody.innerHTML = `
       <div class="detail-stats">
-        <div class="detail-stat"><div class="detail-stat-label">總進 / 已到</div><div class="detail-stat-val">${st.totalSupply} / ${st.arrived}</div></div>
-        <div class="detail-stat"><div class="detail-stat-label">社群需</div><div class="detail-stat-val">${st.socQty}</div></div>
-        <div class="detail-stat"><div class="detail-stat-label">群組需</div><div class="detail-stat-val">${st.grpQty}</div></div>
-        <div class="detail-stat"><div class="detail-stat-label">自留餘數</div><div class="detail-stat-val ${remClass}">${st.remaining ?? "-"}</div></div>
+        <div class="detail-stat"><div class="detail-stat-label">進 / 到</div><div class="detail-stat-val">${st.totalSupply} / ${st.arrived}</div></div>
+        <div class="detail-stat"><div class="detail-stat-label">社群</div><div class="detail-stat-val">${st.socQty}</div></div>
+        <div class="detail-stat"><div class="detail-stat-label">群組</div><div class="detail-stat-val">${st.grpQty}</div></div>
+        <div class="detail-stat"><div class="detail-stat-label">自留</div><div class="detail-stat-val ${remClass}">${st.remaining ?? "-"}</div></div>
       </div>
 
       ${st.item.groupPrice !== null || st.item.socialPrice !== null || st.sales !== null || st.cost !== null ? `
@@ -1083,39 +1093,39 @@
 
       <section>
         <div class="drawer-section-head">
-          <h3 class="drawer-section-title">🚚 貨源批次（${st.supplies.length} 筆）</h3>
+          <h3 class="drawer-section-title">${svgIcon("truck")}<span>貨源批次</span><span class="pill-count">${st.supplies.length}</span></h3>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            ${st.pendingSupplies.length > 0 ? `<button class="btn btn-success btn-sm" id="drAllArrivedBtn">✅ 全部已到貨</button>` : ""}
-            <button class="btn btn-soft btn-sm" id="drAddSupBtn">＋ 新增進貨</button>
+            ${st.pendingSupplies.length > 0 ? `<button class="btn btn-success btn-sm" id="drAllArrivedBtn">全部已到貨</button>` : ""}
+            <button class="btn btn-soft btn-sm" id="drAddSupBtn">${svgIcon("plus")}<span>新增進貨</span></button>
           </div>
         </div>
-        ${st.supplies.length === 0 ? `<div class="field-hint">尚未新增任何貨源批次</div>` : st.supplies.map((s) => `
+        ${st.supplies.length === 0 ? `<div class="field-hint">尚未新增任何貨源批次</div>` : `<div class="drawer-card-list">${st.supplies.map((s) => `
           <div class="drawer-item-row">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-              <div>
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+              <div style="min-width:0;">
                 <strong>${esc(s.supplier)}</strong> · <span class="tabular"><b>${s.qty}</b> 張</span>
                 ${s.rmbPrice ? `<span class="field-hint">· ${s.rmbPrice} RMB</span>` : ""}
-                ${s.note ? `<div class="field-hint">${esc(s.note)}</div>` : ""}
+                ${s.note ? `<div class="field-hint" style="margin-top:2px;">${esc(s.note)}</div>` : ""}
               </div>
-              <div style="display:flex;gap:4px;flex-wrap:wrap;">
-                ${s.qty > 1 ? `<button class="btn btn-secondary btn-sm" data-split-sup="${esc(s.id)}">✂️ 拆批</button>` : ""}
-                <button class="btn btn-icon btn-sm" data-del-sup="${esc(s.id)}" title="刪除此批">🗑</button>
+              <div style="display:flex;gap:6px;flex-shrink:0;align-items:center;">
+                ${s.qty > 1 ? `<button class="btn btn-secondary btn-sm" data-split-sup="${esc(s.id)}">拆批</button>` : ""}
+                <button class="drawer-icon-btn danger" data-del-sup="${esc(s.id)}" aria-label="刪除此批" title="刪除此批">${svgIcon("trash")}</button>
               </div>
             </div>
             ${supplyStageControlHtml(s)}
           </div>
-        `).join("")}
+        `).join("")}</div>`}
       </section>
 
       <section>
         <div class="drawer-section-head">
-          <h3 class="drawer-section-title">👥 車員名單（${st.orders.length} 筆）</h3>
-          <div style="display:flex;gap:6px;">
-            <button class="btn btn-secondary btn-sm" id="drBatchOrdBtn">✨ 貼上名單</button>
-            <button class="btn btn-soft btn-sm" id="drAddOrdBtn">＋ 喊單</button>
+          <h3 class="drawer-section-title">${svgIcon("users")}<span>車員名單</span><span class="pill-count">${st.orders.length}</span></h3>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" id="drBatchOrdBtn">貼上名單</button>
+            <button class="btn btn-soft btn-sm" id="drAddOrdBtn">${svgIcon("plus")}<span>喊單</span></button>
           </div>
         </div>
-        ${st.orders.length === 0 ? `<div class="field-hint">尚無車員認領</div>` : st.orders.map((o) => {
+        ${st.orders.length === 0 ? `<div class="field-hint">尚無車員認領</div>` : `<div class="drawer-card-list">${st.orders.map((o) => {
           const eff = store.effectiveOrderProgress(o, statsMap);
           const dueInfo = store.getEffectiveDue(o, statsMap);
           const dueHtml =
@@ -1127,35 +1137,36 @@
               ? `<span style="color:var(--danger-fg);font-weight:700;">⚠ 未填${o.channel === "冰冰群" ? "群組" : "社群"}套價</span>`
               : "";
           return `
-            <div class="drawer-item-row" style="padding:9px 12px;gap:6px;">
+            <div class="drawer-item-row" style="padding:10px 12px;gap:6px;">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                <div style="min-width:0;">
+                <div style="min-width:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                   ${channelBadgeHtml(o)}
-                  <strong class="${o.shipStatus === "已出貨" ? "strike" : ""}" style="margin-left:4px;">${esc(o.buyer)}</strong>
+                  <strong class="${o.shipStatus === "已出貨" ? "strike" : ""}">${esc(o.buyer)}</strong>
                   ${o.qty > 1 ? `<span class="field-hint">×${o.qty}</span>` : ""}
                   ${o.spec ? `<span class="field-hint">(${esc(o.spec)})</span>` : ""}
                 </div>
                 <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
                   ${statusBadge(eff)}
-                  <button class="btn btn-secondary btn-sm" data-toggle-ship="${esc(o.id)}">${o.shipStatus === "已出貨" ? "恢復未出" : "已出貨"}</button>
-                  <button class="btn btn-icon btn-sm" data-edit-ord="${esc(o.id)}" title="編輯">✏️</button>
+                  <button class="drawer-icon-btn" data-edit-ord="${esc(o.id)}" aria-label="編輯訂單" title="編輯">${svgIcon("edit")}</button>
                 </div>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--ink-secondary);align-items:center;">
-                ${payBadgeHtml(o)}
-                ${dueHtml}
-                ${o.domShipping ? `<span style="color:var(--danger-fg);">境內二補 ${o.domShipping}</span>` : ""}
-                ${o.intlShipping ? `<span style="color:var(--danger-fg);">國際二補 ${o.intlShipping}</span>` : ""}
-                ${o.shipStatus === "單筆已到" ? `<span class="badge badge-部分到貨">單筆已到</span>` : ""}
-                ${o.note ? `<span class="field-hint">${esc(o.note)}</span>` : ""}
+              <div class="drawer-order-foot">
+                <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--ink-secondary);align-items:center;min-width:0;">
+                  ${payBadgeHtml(o)}
+                  ${dueHtml}
+                  ${o.domShipping ? `<span style="color:var(--danger-fg);">境內二補 ${o.domShipping}</span>` : ""}
+                  ${o.intlShipping ? `<span style="color:var(--danger-fg);">國際二補 ${o.intlShipping}</span>` : ""}
+                  ${o.shipStatus === "單筆已到" ? `<span class="badge badge-部分到貨">單筆已到</span>` : ""}
+                  ${o.note ? `<span class="field-hint">${esc(o.note)}</span>` : ""}
+                </div>
+                <button class="btn ${o.shipStatus === "已出貨" ? "btn-secondary" : "btn-soft"} btn-sm" data-toggle-ship="${esc(o.id)}" style="flex-shrink:0;">${o.shipStatus === "已出貨" ? "復原未出" : "標記已出貨"}</button>
               </div>
             </div>
           `;
-        }).join("")}
+        }).join("")}</div>`}
       </section>
     `;
 
-    drawerSub.querySelector("#drEditItemBtn").onclick = () => openEditItemModal(st.item);
     drawerBody.querySelector("#drAddSupBtn").onclick = () => openAddSupplyModal(st.item.name);
     const drAllBtn = drawerBody.querySelector("#drAllArrivedBtn");
     if (drAllBtn) {
@@ -2091,7 +2102,7 @@
       <div class="auth-gate-wrap">
         <div class="auth-gate-card">
           <div class="auth-gate-head">
-            <div class="auth-gate-icon"><img src="./icon.png?v=22" alt="小哈比車車" /></div>
+            <div class="auth-gate-icon"><img src="./icon.png?v=23" alt="小哈比車車" /></div>
             <h1 class="auth-gate-title">小哈比車車</h1>
             <p class="auth-gate-sub">私人拼車後台</p>
           </div>
