@@ -977,14 +977,26 @@ body.auth-locked #syncStatusChip {
   font-size: 12px;
   color: #5c564e;
   font-weight: 700;
-  padding: 5px 11px;
-  background: #f6f3eb;
-  border-bottom: 1px solid var(--border-tile);
+  padding: 9px 11px 0;
+  background: transparent;
+  border-bottom: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
 }
+
+/* Washi-tape top edge (single thin strip merged into card top) */
+.kpi-card::before {
+  content: "";
+  display: block;
+  height: 7px;
+  flex-shrink: 0;
+}
+.kpi-card.green::before { background: repeating-linear-gradient(90deg, rgba(186,224,247,0.95) 0 8px, rgba(205,234,250,0.95) 8px 16px); }
+.kpi-card.red::before { background: repeating-linear-gradient(90deg, rgba(248,206,219,0.95) 0 8px, rgba(251,222,231,0.95) 8px 16px); }
+.kpi-card.amber::before { background: repeating-linear-gradient(90deg, rgba(252,232,152,0.95) 0 8px, rgba(253,240,184,0.95) 8px 16px); }
+.kpi-card.blue::before { background: repeating-linear-gradient(90deg, rgba(186,224,247,0.95) 0 8px, rgba(205,234,250,0.95) 8px 16px); }
 
 .kpi-icon-pill {
   display: none;
@@ -998,7 +1010,7 @@ body.auth-locked #syncStatusChip {
   color: var(--ink);
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
-  padding: 10px 11px 0;
+  padding: 2px 11px 0;
 }
 
 .kpi-meta {
@@ -2640,7 +2652,7 @@ dialog.modal::backdrop {
 
   .kpi-value {
     font-size: 19px;
-    padding: 8px 10px 0;
+    padding: 2px 10px 0;
   }
 
   .kpi-meta {
