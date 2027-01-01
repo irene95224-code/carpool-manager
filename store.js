@@ -26,7 +26,74 @@
   const CHANNELS = ["社群", "冰冰群", "koca", "自留"];
   const PAY_STATUSES = ["已付", "貨付", "未付", "免付"];
   const SHIP_STATUSES = ["未出貨", "單筆已到", "已下單", "已出貨"];
-  const CATEGORIES = ["彬solo簽售特典", "彬solo預售", "彬solo其他", "雜誌 / 週邊", "其他"];
+  const ZB1_SET_MEMBERS = ["彬", "來", "雄", "修", "旭"];
+  const CATEGORIES = ["ZB1", "彬solo簽售特典", "彬solo預售", "彬solo其他", "雜誌 / 週邊", "其他"];
+
+  function parseSetConfig(note) {
+    const raw = String(note || "");
+    const members = {};
+    ZB1_SET_MEMBERS.forEach((m) => {
+      members[m] = { qty: 0, price: null };
+    });
+    const match = raw.match(/\[套組:([^\]]*)\]/);
+    let enabled = false;
+    if (match) {
+      enabled = true;
+      const body = String(match[1] || "").trim();
+      if (body) {
+        body.split(",").forEach((tok) => {
+          const t = tok.trim();
+          const m = t.match(/^(彬|來|雄|修|旭)(?:\*(\d+))?(?:=(\d+(?:\.\d+)?))?$/);
+          if (!m) return;
+          const mem = m[1];
+          const qty = m[2] !== undefined ? Number(m[2]) : 1;
+          const price = m[3] !== undefined ? Number(m[3]) : null;
+          members[mem] = {
+            qty: Number.isFinite(qty) && qty >= 0 ? Math.floor(qty) : 0,
+            price: Number.isFinite(price) ? price : null,
+          };
+        });
+      }
+    }
+    const cleanNote = raw.replace(/\s*\[套組:[^\]]*\]\s*/g, " ").trim();
+    return { enabled, members, cleanNote };
+  }
+
+  function encodeSetNote(cleanNote, setConfig) {
+    const clean = String(cleanNote || "").replace(/\s*\[套組:[^\]]*\]\s*/g, " ").trim();
+    if (!setConfig || !setConfig.enabled) return clean;
+    const tokens = [];
+    ZB1_SET_MEMBERS.forEach((m) => {
+      const entry = setConfig.members && setConfig.members[m];
+      if (!entry) return;
+      const q = Math.floor(Number(entry.qty) || 0);
+      if (q <= 0) return;
+      const p = toNumOrNull(entry.price);
+      if (q === 1) {
+        tokens.push(p !== null ? `${m}=${p}` : m);
+      } else {
+        tokens.push(p !== null ? `${m}*${q}=${p}` : `${m}*${q}`);
+      }
+    });
+    const tag = `[套組:${tokens.join(",")}]`;
+    return clean ? `${clean} ${tag}` : tag;
+  }
+
+  function isZb1SetItem(item) {
+    return Boolean(item && String(item.category || "").trim() === "ZB1" && parseSetConfig(item.note).enabled);
+  }
+
+  function extractOrderMembers(spec) {
+    const s = String(spec || "");
+    return ZB1_SET_MEMBERS.filter((m) => s.includes(m));
+  }
+
+  function orderMemberUnitQty(order, matchedMembers) {
+    if (!matchedMembers || matchedMembers.length === 0) return 0;
+    if (matchedMembers.length === 1) return Math.max(1, Number(order.qty) || 1);
+    const q = Math.max(1, Number(order.qty) || matchedMembers.length);
+    return q >= matchedMembers.length * 2 ? Math.round(q / matchedMembers.length) : 1;
+  }
 
   function deepClone(obj) {
     return JSON.parse(JSON.stringify(obj));
@@ -544,7 +611,7 @@
         totalSupply === 0
           ? ""
           : arr >= totalSupply
-          ? "✅ 全到"
+          ? "全到"
           : pendingSupplies.map((s) => `${s.supplier}${s.qty}(${s.status})`).join("、");
 
       const canFulfillSocialNow =
@@ -607,6 +674,154 @@
       return order.channel === "冰冰群" ? st.grpStatus : st.socStatus;
     }
 
+    parseSetConfig(note) {
+      return parseSetConfig(note);
+    }
+
+    encodeSetNote(cleanNote, setConfig) {
+      return encodeSetNote(cleanNote, setConfig);
+    }
+
+    isZb1SetItem(item) {
+      return isZb1SetItem(item);
+    }
+
+    extractOrderMembers(spec) {
+      return extractOrderMembers(spec);
+    }
+
+    computeSetMemberPrice(itemName, members) {
+      const item = this.state.items.find((it) => it.name === itemName);
+      if (!isZb1SetItem(item) || !Array.isArray(members) || members.length === 0) {
+        return { total: null, pricedCount: 0, missingCount: Array.isArray(members) ? members.length : 0, allPriced: false };
+      }
+      const cfg = parseSetConfig(item.note);
+      let sum = 0;
+      let pricedCount = 0;
+      members.forEach((m) => {
+        const entry = cfg.members[m];
+        if (entry && entry.price !== null && entry.price !== undefined) {
+          sum += Number(entry.price);
+          pricedCount += 1;
+        }
+      });
+      return {
+        total: pricedCount > 0 ? Math.round(sum * 10) / 10 : null,
+        pricedCount,
+        missingCount: members.length - pricedCount,
+        allPriced: members.length > 0 && pricedCount === members.length,
+      };
+    }
+
+    computeSetBoard(itemName) {
+      const item = this.state.items.find((it) => it.name === itemName);
+      if (!isZb1SetItem(item)) return null;
+      const cfg = parseSetConfig(item.note);
+      const orders = this.state.orders.filter((o) => o.itemName === itemName);
+      const rowMap = new Map();
+      const rows = ZB1_SET_MEMBERS.map((member) => {
+        const entry = cfg.members[member] || { qty: 0, price: null };
+        const row = {
+          member,
+          boughtQty: entry.qty,
+          price: entry.price,
+          soldQty: 0,
+          buyers: [],
+          selfQty: 0,
+          selfOrderIds: [],
+          remainingQty: 0,
+          overSold: false,
+          status: "未買",
+        };
+        rowMap.set(member, row);
+        return row;
+      });
+
+      let unassignedCount = 0;
+      orders.forEach((o) => {
+        const ms = extractOrderMembers(o.spec);
+        if (ms.length === 0) {
+          unassignedCount += 1;
+          return;
+        }
+        const perM = orderMemberUnitQty(o, ms);
+        ms.forEach((m) => {
+          const row = rowMap.get(m);
+          if (!row) return;
+          if (o.channel === "自留") {
+            row.selfQty += perM;
+            row.selfOrderIds.push(o.id);
+          } else {
+            row.soldQty += perM;
+            row.buyers.push({
+              id: o.id,
+              buyer: o.buyer,
+              channel: o.channel,
+              qty: perM,
+              shipped: o.shipStatus === "已出貨",
+            });
+          }
+        });
+      });
+
+      let totalBought = 0;
+      let totalSold = 0;
+      let totalSelf = 0;
+      let totalRemaining = 0;
+      rows.forEach((row) => {
+        row.remainingQty = Math.max(0, row.boughtQty - row.soldQty - row.selfQty);
+        row.overSold = row.soldQty + row.selfQty > row.boughtQty;
+        if (row.boughtQty === 0 && row.soldQty === 0 && row.selfQty === 0) {
+          row.status = "未買";
+        } else if (row.remainingQty > 0) {
+          row.status = "待出";
+        } else if (row.soldQty > 0 && row.selfQty > 0) {
+          row.status = "已售／自留";
+        } else if (row.soldQty > 0) {
+          row.status = "已售";
+        } else if (row.selfQty > 0) {
+          row.status = "自留";
+        } else {
+          row.status = "待出";
+        }
+        totalBought += row.boughtQty;
+        totalSold += row.soldQty;
+        totalSelf += row.selfQty;
+        totalRemaining += row.remainingQty;
+      });
+
+      return {
+        enabled: true,
+        rows,
+        totalBought,
+        totalSold,
+        totalSelf,
+        totalRemaining,
+        unassignedCount,
+      };
+    }
+
+    toggleSetMemberSelf(itemName, member) {
+      const existing = this.state.orders.find((o) => {
+        if (o.itemName !== itemName || o.channel !== "自留") return false;
+        const ms = extractOrderMembers(o.spec);
+        return ms.length === 1 && ms[0] === member;
+      });
+      if (existing) {
+        this.deleteOrder(existing.id);
+        return { action: "removed", orderId: existing.id };
+      }
+      const created = this.addOrder({
+        itemName,
+        channel: "自留",
+        buyer: "自留",
+        qty: 1,
+        payStatus: "免付",
+        spec: member,
+      });
+      return { action: "added", orderId: created.id };
+    }
+
     getEffectiveDue(order, statsMap) {
       if (order.due !== null && order.due !== undefined && order.due !== "") {
         return { amount: Number(order.due), source: "manual", unitPrice: null };
@@ -614,6 +829,22 @@
       if (order.payStatus === "未付" || order.payStatus === "貨付") {
         const st = statsMap ? statsMap.get(order.itemName) : null;
         const item = st ? st.item : this.state.items.find((it) => it.name === order.itemName);
+        if (isZb1SetItem(item)) {
+          const ms = extractOrderMembers(order.spec);
+          if (ms.length > 0) {
+            const cfg = parseSetConfig(item.note);
+            const allPriced = ms.every((m) => cfg.members[m] && cfg.members[m].price !== null && cfg.members[m].price !== undefined);
+            if (allPriced) {
+              const sum = ms.reduce((acc, m) => acc + Number(cfg.members[m].price), 0);
+              const perM = orderMemberUnitQty(order, ms);
+              return {
+                amount: Math.round(sum * perM * 10) / 10,
+                source: "auto",
+                unitPrice: null,
+              };
+            }
+          }
+        }
         const unitPrice = item
           ? order.channel === "冰冰群"
             ? item.groupPrice
@@ -1319,6 +1550,7 @@
     PAY_STATUSES,
     SHIP_STATUSES,
     CATEGORIES,
+    ZB1_SET_MEMBERS,
   };
   window.store = new CarpoolStore();
 })();

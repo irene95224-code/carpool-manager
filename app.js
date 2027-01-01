@@ -7,6 +7,7 @@
     PAY_STATUSES,
     SHIP_STATUSES,
     CATEGORIES,
+    ZB1_SET_MEMBERS,
   } = window.CARPOOL_CONSTS;
   const store = window.store;
 
@@ -251,10 +252,10 @@
       title: "快速新增",
       bodyHtml: `
         <div style="display:flex;flex-direction:column;gap:10px;">
-          <button type="button" class="btn btn-secondary" style="justify-content:flex-start;padding:12px 14px;" id="qaItem">📌 新增通路（開新簽售 / 預售）</button>
-          <button type="button" class="btn btn-secondary" style="justify-content:flex-start;padding:12px 14px;" id="qaSupply">🚚 新增進貨批次（跟賣家下單）</button>
-          <button type="button" class="btn btn-secondary" style="justify-content:flex-start;padding:12px 14px;" id="qaOrder">👤 新增單筆喊單</button>
-          <button type="button" class="btn btn-soft" style="justify-content:flex-start;padding:12px 14px;" id="qaBatch">✨ 批次貼上喊單名單（一次建多筆）</button>
+          <button type="button" class="btn btn-secondary" style="justify-content:flex-start;padding:12px 14px;" id="qaItem">新增通路（開新簽售 / 預售）</button>
+          <button type="button" class="btn btn-secondary" style="justify-content:flex-start;padding:12px 14px;" id="qaSupply">新增進貨批次（跟賣家下單）</button>
+          <button type="button" class="btn btn-secondary" style="justify-content:flex-start;padding:12px 14px;" id="qaOrder">新增單筆喊單</button>
+          <button type="button" class="btn btn-soft" style="justify-content:flex-start;padding:12px 14px;" id="qaBatch">批次貼上喊單名單（一次建多筆）</button>
         </div>
       `,
       submitLabel: "關閉",
@@ -265,6 +266,140 @@
     modalBody.querySelector("#qaSupply").onclick = () => { modal.close(); openAddSupplyModal(); };
     modalBody.querySelector("#qaOrder").onclick = () => { modal.close(); openAddOrderModal(); };
     modalBody.querySelector("#qaBatch").onclick = () => { modal.close(); openBatchOrdersModal(); };
+  }
+
+  function zb1SetEditorHtml(setConfig) {
+    const cfg = setConfig || { enabled: false, members: {} };
+    return `
+      <div class="zb1-set-box" id="zb1SetSection" hidden>
+        <div class="zb1-set-head">
+          <label class="toggle-line">
+            <input type="checkbox" id="zb1SetToggle" ${cfg.enabled ? "checked" : ""} />
+            <span>套組拆卡（彬・來・雄・修・旭）</span>
+          </label>
+          <button type="button" class="btn btn-soft btn-sm" id="zb1FillFullSetBtn" ${cfg.enabled ? "" : "hidden"}>整套 5 人各 +1</button>
+        </div>
+        <div class="zb1-set-rows" id="zb1SetRows" ${cfg.enabled ? "" : "hidden"}>
+          ${ZB1_SET_MEMBERS.map((m) => {
+            const entry = (cfg.members && cfg.members[m]) || { qty: 0, price: null };
+            const q = Number(entry.qty) || 0;
+            const p = entry.price !== null && entry.price !== undefined ? entry.price : "";
+            return `
+              <div class="zb1-set-row ${q === 0 ? "is-zero" : ""}" data-set-row="${m}">
+                <span class="zb1-set-member">${m}</span>
+                <div class="qty-stepper">
+                  <button type="button" class="qty-step-btn" data-set-step="${m}" data-delta="-1" aria-label="${m} 減 1">−</button>
+                  <input type="number" min="0" step="1" class="set-qty-input" name="set_qty_${m}" value="${q}" aria-label="${m} 數量" />
+                  <button type="button" class="qty-step-btn" data-set-step="${m}" data-delta="1" aria-label="${m} 加 1">+</button>
+                </div>
+                <input type="number" step="1" class="set-price-input" name="set_price_${m}" value="${p}" placeholder="單價 NT（未填留空）" aria-label="${m} 單價" />
+              </div>
+            `;
+          }).join("")}
+        </div>
+      </div>
+    `;
+  }
+
+  function wireZb1SetEditor(modalBodyEl) {
+    const section = modalBodyEl.querySelector("#zb1SetSection");
+    const toggle = modalBodyEl.querySelector("#zb1SetToggle");
+    const rowsWrap = modalBodyEl.querySelector("#zb1SetRows");
+    const fillBtn = modalBodyEl.querySelector("#zb1FillFullSetBtn");
+    const picker = modalBodyEl.querySelector("#catPickerSel");
+    const catInput = modalBodyEl.querySelector("#catTextInput");
+    if (!section || !toggle || !rowsWrap || !picker || !catInput) return;
+
+    const getEffectiveCat = () =>
+      (picker.value === "__new__" ? catInput.value : picker.value).trim();
+
+    const syncVisibility = () => {
+      section.hidden = getEffectiveCat() !== "ZB1";
+    };
+
+    const syncRowStates = () => {
+      ZB1_SET_MEMBERS.forEach((m) => {
+        const inp = modalBodyEl.querySelector(`input[name="set_qty_${m}"]`);
+        const row = modalBodyEl.querySelector(`[data-set-row="${m}"]`);
+        if (!inp || !row) return;
+        const val = Math.max(0, Math.floor(Number(inp.value) || 0));
+        row.classList.toggle("is-zero", val === 0);
+      });
+    };
+
+    const syncEnabled = () => {
+      const on = toggle.checked;
+      rowsWrap.hidden = !on;
+      if (fillBtn) fillBtn.hidden = !on;
+    };
+
+    picker.addEventListener("change", syncVisibility);
+    catInput.addEventListener("input", syncVisibility);
+    toggle.addEventListener("change", syncEnabled);
+
+    if (fillBtn) {
+      fillBtn.addEventListener("click", () => {
+        ZB1_SET_MEMBERS.forEach((m) => {
+          const inp = modalBodyEl.querySelector(`input[name="set_qty_${m}"]`);
+          if (!inp) return;
+          inp.value = Math.max(0, Math.floor(Number(inp.value) || 0)) + 1;
+        });
+        syncRowStates();
+      });
+    }
+
+    modalBodyEl.querySelectorAll("[data-set-step]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const m = btn.dataset.setStep;
+        const delta = Number(btn.dataset.delta) || 0;
+        const inp = modalBodyEl.querySelector(`input[name="set_qty_${m}"]`);
+        if (!inp) return;
+        const next = Math.max(0, Math.floor(Number(inp.value) || 0) + delta);
+        inp.value = next;
+        syncRowStates();
+      });
+    });
+
+    ZB1_SET_MEMBERS.forEach((m) => {
+      const inp = modalBodyEl.querySelector(`input[name="set_qty_${m}"]`);
+      if (inp) inp.addEventListener("input", syncRowStates);
+    });
+
+    syncVisibility();
+    syncEnabled();
+    syncRowStates();
+  }
+
+  function readZb1SetConfigFromModal(modalBodyEl, category) {
+    const toggle = modalBodyEl.querySelector("#zb1SetToggle");
+    if (String(category || "").trim() !== "ZB1" || !toggle || !toggle.checked) {
+      return { enabled: false };
+    }
+    const members = {};
+    ZB1_SET_MEMBERS.forEach((m) => {
+      const qInp = modalBodyEl.querySelector(`input[name="set_qty_${m}"]`);
+      const pInp = modalBodyEl.querySelector(`input[name="set_price_${m}"]`);
+      const qty = Math.max(0, Math.floor(Number(qInp ? qInp.value : 0) || 0));
+      const pRaw = pInp ? String(pInp.value).trim() : "";
+      const price = pRaw === "" ? null : Number(pRaw);
+      members[m] = {
+        qty,
+        price: Number.isFinite(price) ? price : null,
+      };
+    });
+    return { enabled: true, members };
+  }
+
+  function extractItemPayload(fd, modalBodyEl) {
+    const raw = Object.fromEntries(fd.entries());
+    const clean = {};
+    Object.keys(raw).forEach((k) => {
+      if (k.startsWith("set_qty_") || k.startsWith("set_price_")) return;
+      clean[k] = raw[k];
+    });
+    const setConfig = readZb1SetConfigFromModal(modalBodyEl, clean.category);
+    clean.note = store.encodeSetNote(clean.note, setConfig);
+    return clean;
   }
 
   function getAllCategories() {
@@ -314,7 +449,7 @@
   function openAddItemModal() {
     const defaultCat = ui.overviewCategory !== "all" ? ui.overviewCategory : (CATEGORIES[0] || "其他");
     openModal({
-      title: "📌 新增通路",
+      title: "新增通路",
       bodyHtml: `
         <div class="field">
           <label>通路名稱 *</label>
@@ -334,6 +469,7 @@
             </select>
           </div>
         </div>
+        ${zb1SetEditorHtml(store.parseSetConfig(""))}
         <div class="field">
           <label>對外來源標示（選填）</label>
           <input name="source" placeholder="例如：中國簽售姐(團子)" />
@@ -355,15 +491,17 @@
       `,
       submitLabel: "建立通路",
       onSubmit: (fd) => {
-        const it = store.addItem(Object.fromEntries(fd.entries()));
+        const it = store.addItem(extractItemPayload(fd, modalBody));
         showToast(`已新增通路：${it.name}`, { undoable: true });
         openDrawer(it.name);
       },
     });
     wireCategoryPicker(modalBody, defaultCat);
+    wireZb1SetEditor(modalBody);
   }
 
   function openEditItemModal(item) {
+    const parsedSet = store.parseSetConfig(item.note);
     openModal({
       title: `編輯通路：${item.name}`,
       bodyHtml: `
@@ -385,6 +523,7 @@
             </select>
           </div>
         </div>
+        ${zb1SetEditorHtml(parsedSet)}
         <div class="field">
           <label>對外來源標示</label>
           <input name="source" value="${esc(item.source)}" />
@@ -401,18 +540,19 @@
         </div>
         <div class="field">
           <label>內部備註</label>
-          <input name="note" value="${esc(item.note)}" />
+          <input name="note" value="${esc(parsedSet.cleanNote)}" />
         </div>
       `,
       submitLabel: "儲存修改",
       dangerBtnHtml: `<button type="button" class="btn btn-danger-soft" id="delItemBtn" style="margin-right:auto;">刪除通路</button>`,
       onSubmit: (fd) => {
-        const updated = store.updateItem(item.id, Object.fromEntries(fd.entries()));
+        const updated = store.updateItem(item.id, extractItemPayload(fd, modalBody));
         if (ui.activeDrawerItem === item.name && updated) ui.activeDrawerItem = updated.name;
         showToast("已更新通路設定", { undoable: true });
       },
     });
     wireCategoryPicker(modalBody, item.category);
+    wireZb1SetEditor(modalBody);
     const delBtn = modalFoot.querySelector("#delItemBtn");
     if (delBtn) {
       delBtn.onclick = () => {
@@ -428,7 +568,7 @@
 
   function openAddSupplyModal(defaultItem = "") {
     openModal({
-      title: "🚚 新增進貨批次",
+      title: "新增進貨批次",
       bodyHtml: `
         <div class="field">
           <label>通路名稱 *</label>
@@ -478,7 +618,7 @@
     }
     const defaultSplit = Math.floor(sup.qty / 2) || 1;
     openModal({
-      title: `✂️ 拆批：${sup.itemName}（${sup.supplier} 共 ${sup.qty} 張）`,
+      title: `拆批：${sup.itemName}（${sup.supplier} 共 ${sup.qty} 張）`,
       bodyHtml: `
         <div class="field-hint">原本這筆保留剩下的張數（維持「${esc(sup.status)}」），拆出去的新列會套用以下新狀態：</div>
         <div class="field-row">
@@ -730,7 +870,7 @@
       const matched = [...new Set(names.filter((n) => bbBuyers.has(n)))];
       if (matched.length > 0) {
         const preview = matched.slice(0, 4).join("、") + (matched.length > 4 ? ` 等 ${matched.length} 人` : "");
-        hintText.textContent = `💡 偵測到冰冰群成員（${preview}），要改為「冰冰群」嗎？`;
+        hintText.textContent = `偵測到冰冰群成員（${preview}），要改為「冰冰群」嗎？`;
         hintBar.hidden = false;
       } else {
         hintBar.hidden = true;
@@ -748,14 +888,121 @@
     };
   }
 
-  function openAddOrderModal(defaultItem = "") {
+  function wireOrderSetMemberPicker(modalBodyEl, { initialMembers = [], isEdit = false } = {}) {
+    const box = modalBodyEl.querySelector("#orderSetMemberBox");
+    const itemSel = modalBodyEl.querySelector('select[name="itemName"]');
+    const paySel = modalBodyEl.querySelector('select[name="payStatus"]');
+    const specInput = modalBodyEl.querySelector('input[name="spec"]');
+    const qtyInput = modalBodyEl.querySelector('input[name="qty"]');
+    const dueInput = modalBodyEl.querySelector('input[name="due"]');
+    if (!box || !itemSel || !paySel || !specInput || !qtyInput || !dueInput) return;
+
+    let selected = new Set(Array.isArray(initialMembers) ? initialMembers : []);
+    let dueManuallyEdited = Boolean(isEdit && dueInput.value !== "");
+    dueInput.addEventListener("input", () => {
+      dueManuallyEdited = true;
+    });
+
+    const syncDueFromSelection = (itemName, ordered) => {
+      if (dueManuallyEdited) return;
+      const pay = paySel.value;
+      if ((pay === "未付" || pay === "貨付") && ordered.length > 0) {
+        const info = store.computeSetMemberPrice(itemName, ordered);
+        if (info.total !== null) dueInput.value = info.total;
+        else dueInput.value = "";
+      } else {
+        dueInput.value = "";
+      }
+    };
+
+    const renderChips = (applyFields = false) => {
+      const itemName = itemSel.value;
+      const item = store.state.items.find((it) => it.name === itemName);
+      if (!store.isZb1SetItem(item)) {
+        box.hidden = true;
+        box.innerHTML = "";
+        return;
+      }
+      const board = store.computeSetBoard(itemName);
+      if (!board) {
+        box.hidden = true;
+        box.innerHTML = "";
+        return;
+      }
+      box.hidden = false;
+      const ordered = ZB1_SET_MEMBERS.filter((m) => selected.has(m));
+      const priceInfo = store.computeSetMemberPrice(itemName, ordered);
+      const summaryTxt =
+        ordered.length === 0
+          ? "點選成員自動帶入規格、數量與金額"
+          : `已選：${ordered.join("、")}（${ordered.length} 張${priceInfo.total !== null ? `・合計 $${priceInfo.total}` : ""}${priceInfo.missingCount > 0 && priceInfo.pricedCount > 0 ? "，部分未填單價" : ""}）`;
+
+      box.innerHTML = `
+        <div class="order-set-label">選擇認領成員（可複選，會合併成同一筆訂單）</div>
+        <div class="set-member-chips">
+          ${board.rows.map((row) => {
+            const active = selected.has(row.member);
+            const metaParts = [];
+            if (row.price !== null) metaParts.push(`$${row.price}`);
+            if (row.boughtQty === 0) metaParts.push("未買");
+            else if (row.remainingQty > 0) metaParts.push(`餘${row.remainingQty}`);
+            else metaParts.push("已滿");
+            return `
+              <button type="button" class="set-member-chip ${active ? "active" : ""} ${row.boughtQty === 0 ? "is-unbought" : ""}" data-ord-set-m="${row.member}">
+                <span>${row.member}</span>
+                <span class="set-chip-meta">${metaParts.join("・")}</span>
+              </button>
+            `;
+          }).join("")}
+        </div>
+        <div class="order-set-summary" id="orderSetSummary">${esc(summaryTxt)}</div>
+      `;
+
+      box.querySelectorAll("[data-ord-set-m]").forEach((btn) => {
+        btn.onclick = () => {
+          const m = btn.dataset.ordSetM;
+          if (selected.has(m)) selected.delete(m);
+          else selected.add(m);
+          const nextOrdered = ZB1_SET_MEMBERS.filter((x) => selected.has(x));
+          specInput.value = nextOrdered.join("、");
+          qtyInput.value = Math.max(1, nextOrdered.length);
+          syncDueFromSelection(itemName, nextOrdered);
+          renderChips(false);
+        };
+      });
+
+      if (applyFields && ordered.length > 0) {
+        specInput.value = ordered.join("、");
+        qtyInput.value = Math.max(1, ordered.length);
+        syncDueFromSelection(itemName, ordered);
+      }
+    };
+
+    itemSel.addEventListener("change", () => {
+      selected = new Set();
+      dueManuallyEdited = false;
+      renderChips(false);
+    });
+    paySel.addEventListener("change", () => {
+      const itemName = itemSel.value;
+      const item = store.state.items.find((it) => it.name === itemName);
+      if (!store.isZb1SetItem(item)) return;
+      const ordered = ZB1_SET_MEMBERS.filter((m) => selected.has(m));
+      if (ordered.length > 0) syncDueFromSelection(itemName, ordered);
+    });
+
+    renderChips(!isEdit && initialMembers.length > 0);
+  }
+
+  function openAddOrderModal(defaultItem = "", preselectMembers = []) {
     openModal({
-      title: "👤 新增單筆喊單",
+      title: "新增單筆喊單",
       bodyHtml: `
         <div class="field">
           <label>通路名稱 *</label>
           <select name="itemName" required>${itemOptionsHtml(defaultItem)}</select>
         </div>
+        <div class="order-set-box" id="orderSetMemberBox" hidden></div>
         <div class="field-row">
           <div class="field">
             <label>管道</label>
@@ -818,6 +1065,7 @@
     });
     wireBuyerPicker(modalBody, { initialBuyer: "", preserveOnChannelChange: false });
     wireSmartChannelHint(modalBody, 'input[name="buyer"]', false);
+    wireOrderSetMemberPicker(modalBody, { initialMembers: preselectMembers, isEdit: false });
   }
 
   function openEditOrderModal(ord) {
@@ -828,6 +1076,7 @@
           <label>通路名稱 *</label>
           <select name="itemName" required>${itemOptionsHtml(ord.itemName)}</select>
         </div>
+        <div class="order-set-box" id="orderSetMemberBox" hidden></div>
         <div class="field-row">
           <div class="field">
             <label>管道</label>
@@ -894,6 +1143,7 @@
       },
     });
     wireBuyerPicker(modalBody, { initialBuyer: ord.buyer, preserveOnChannelChange: true });
+    wireOrderSetMemberPicker(modalBody, { initialMembers: store.extractOrderMembers(ord.spec), isEdit: true });
     modalFoot.querySelector("#delOrdBtn").onclick = () => {
       store.deleteOrder(ord.id);
       modal.close();
@@ -903,7 +1153,7 @@
 
   function openBatchOrdersModal(defaultItem = "") {
     openModal({
-      title: "✨ 批次貼上喊單名單",
+      title: "批次貼上喊單名單",
       bodyHtml: `
         <div class="field">
           <label>通路名稱 *</label>
@@ -946,7 +1196,7 @@
       submitLabel: "一次建立全部",
       onSubmit: (fd) => {
         const created = store.addOrdersBatch(Object.fromEntries(fd.entries()));
-        showToast(`✨ 已一次建立 ${created.length} 筆喊單`, { undoable: true });
+        showToast(`已一次建立 ${created.length} 筆喊單`, { undoable: true });
       },
     });
     wireBatchMemberChips(modalBody);
@@ -1072,6 +1322,55 @@
     drawerSub.innerHTML = subParts.join("");
 
     const remClass = st.remaining === null ? "rem-zero" : st.remaining < 0 ? "rem-neg" : st.remaining === 0 ? "rem-zero" : "rem-pos";
+    const setBoard = store.computeSetBoard(st.item.name);
+    const setBoardHtml = setBoard
+      ? `
+        <section>
+          <div class="drawer-section-head">
+            <h3 class="drawer-section-title">成員分配</h3>
+            <span class="field-hint tabular">已售 ${setBoard.totalSold} · 自留 ${setBoard.totalSelf} · 待出 ${setBoard.totalRemaining}</span>
+          </div>
+          <div class="set-board">
+            ${setBoard.rows.map((row) => {
+              const infoParts = [];
+              if (row.boughtQty === 0 && row.soldQty === 0 && row.selfQty === 0) {
+                infoParts.push(`<span class="set-state-muted">未買</span>`);
+              } else {
+                if (row.buyers.length > 0) {
+                  infoParts.push(row.buyers.map((b) => `<span class="set-buyer-name ${b.shipped ? "strike" : ""}">${esc(b.buyer)}${b.qty > 1 ? `×${b.qty}` : ""}</span>`).join("、"));
+                }
+                if (row.selfQty > 0) {
+                  infoParts.push(`<span class="set-state-self">自留${row.selfQty > 1 ? `×${row.selfQty}` : ""}</span>`);
+                }
+                if (row.remainingQty > 0) {
+                  infoParts.push(`<span class="set-state-avail">${row.boughtQty > 1 ? `待出 ${row.remainingQty}` : "待出"}</span>`);
+                }
+                if (row.overSold) {
+                  infoParts.push(`<span class="set-state-warn">超售</span>`);
+                }
+              }
+              return `
+                <div class="set-board-row ${row.boughtQty === 0 ? "is-unbought" : ""}">
+                  <div class="set-member-head">
+                    <span class="set-member-name">${row.member}</span>
+                    ${row.boughtQty > 1 ? `<span class="field-hint">×${row.boughtQty}</span>` : ""}
+                    <span class="set-member-price tabular">${row.price !== null ? `$${row.price}` : ""}</span>
+                  </div>
+                  <div class="set-member-info">${infoParts.join(" ")}</div>
+                  ${row.boughtQty > 0 ? `
+                    <div class="set-member-actions">
+                      <button type="button" class="btn ${row.selfQty > 0 ? "btn-soft" : "btn-secondary"} btn-sm set-act-btn" data-set-self="${row.member}">${row.selfQty > 0 ? "取消自留" : "自留"}</button>
+                      ${row.remainingQty > 0 ? `<button type="button" class="btn btn-soft btn-sm set-act-btn" data-set-order="${row.member}">+ 喊單</button>` : ""}
+                    </div>
+                  ` : ""}
+                </div>
+              `;
+            }).join("")}
+          </div>
+          ${setBoard.unassignedCount > 0 ? `<div class="field-hint" style="margin-top:6px;">另有 ${setBoard.unassignedCount} 筆訂單尚未指定成員</div>` : ""}
+        </section>
+      `
+      : "";
 
     drawerBody.innerHTML = `
       <div class="detail-stats">
@@ -1091,9 +1390,11 @@
         </div>
       ` : ""}
 
+      ${setBoardHtml}
+
       <section>
         <div class="drawer-section-head">
-          <h3 class="drawer-section-title">${svgIcon("truck")}<span>貨源批次</span><span class="pill-count">${st.supplies.length}</span></h3>
+          <h3 class="drawer-section-title">貨源批次 <span class="pill-count">${st.supplies.length}</span></h3>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             ${st.pendingSupplies.length > 0 ? `<button class="btn btn-success btn-sm" id="drAllArrivedBtn">全部已到貨</button>` : ""}
             <button class="btn btn-soft btn-sm" id="drAddSupBtn">${svgIcon("plus")}<span>新增進貨</span></button>
@@ -1119,7 +1420,7 @@
 
       <section>
         <div class="drawer-section-head">
-          <h3 class="drawer-section-title">${svgIcon("users")}<span>車員名單</span><span class="pill-count">${st.orders.length}</span></h3>
+          <h3 class="drawer-section-title">車員名單 <span class="pill-count">${st.orders.length}</span></h3>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button class="btn btn-secondary btn-sm" id="drBatchOrdBtn">貼上名單</button>
             <button class="btn btn-soft btn-sm" id="drAddOrdBtn">${svgIcon("plus")}<span>喊單</span></button>
@@ -1134,7 +1435,7 @@
               : dueInfo.source === "auto"
               ? `<span>待收 <b style="color:var(--warn-fg);">$${dueInfo.amount}</b></span>`
               : dueInfo.source === "missing"
-              ? `<span style="color:var(--danger-fg);font-weight:700;">⚠ 未填${o.channel === "冰冰群" ? "群組" : "社群"}套價</span>`
+              ? `<span style="color:var(--danger-fg);font-weight:700;">未填${o.channel === "冰冰群" ? "群組" : "社群"}套價</span>`
               : "";
           return `
             <div class="drawer-item-row" style="padding:10px 12px;gap:6px;">
@@ -1177,6 +1478,20 @@
     }
     drawerBody.querySelector("#drAddOrdBtn").onclick = () => openAddOrderModal(st.item.name);
     drawerBody.querySelector("#drBatchOrdBtn").onclick = () => openBatchOrdersModal(st.item.name);
+
+    drawerBody.querySelectorAll("[data-set-self]").forEach((btn) => {
+      btn.onclick = () => {
+        const m = btn.dataset.setSelf;
+        const res = store.toggleSetMemberSelf(st.item.name, m);
+        showToast(res.action === "added" ? `已標記 ${m} 為自留` : `已取消 ${m} 自留`, { undoable: true });
+      };
+    });
+    drawerBody.querySelectorAll("[data-set-order]").forEach((btn) => {
+      btn.onclick = () => {
+        const m = btn.dataset.setOrder;
+        openAddOrderModal(st.item.name, [m]);
+      };
+    });
 
     drawerBody.querySelectorAll("[data-adv-sup]").forEach((btn) => {
       btn.onclick = () => {
@@ -1301,8 +1616,7 @@
     root.innerHTML = `
       <div class="section-banner overview-top-banner">
         <div class="section-banner-left">
-          <span class="section-banner-en">Overview</span>
-          <span class="section-banner-zh">拼車總覽</span>
+          <span class="section-banner-title">拼車總覽</span>
           <span class="section-banner-meta">· ${allStats.length} 個通路</span>
         </div>
         <div class="section-banner-actions">
@@ -1313,22 +1627,22 @@
 
       <section class="kpi-grid">
         <button class="kpi-card green" data-go-ship="social">
-          <div class="kpi-label"><span>待出貨（社群）</span><span class="kpi-icon-pill">${svgIcon("package")}</span></div>
+          <div class="kpi-label"><span>待出貨（社群）</span></div>
           <div class="kpi-value">${socPeople} 人</div>
           <div class="kpi-meta tabular">${socCards} 張 · 預計應收 ${fmtMoney(socAmt, "$0")}</div>
         </button>
         <button class="kpi-card red" data-go-ship="unpaid">
-          <div class="kpi-label"><span>未付追款</span><span class="kpi-icon-pill">${svgIcon("alert")}</span></div>
+          <div class="kpi-label"><span>未付追款</span></div>
           <div class="kpi-value">${unpaid.length} 筆</div>
           <div class="kpi-meta tabular">待收總計 ${fmtMoney(unpaidAmt, "$0")}</div>
         </button>
         <button class="kpi-card amber" data-go-ship="bingbing">
-          <div class="kpi-label"><span>冰冰群二補</span><span class="kpi-icon-pill">${svgIcon("heart")}</span></div>
+          <div class="kpi-label"><span>冰冰群二補</span></div>
           <div class="kpi-value">${fmtMoney(bbErbu, "$0")}</div>
           <div class="kpi-meta tabular">已到貨待領 ${bbArr} 件</div>
         </button>
         <button class="kpi-card blue" id="kpiSellerCard">
-          <div class="kpi-label"><span>待申請出貨</span><span class="kpi-icon-pill">${svgIcon("truck")}</span></div>
+          <div class="kpi-label"><span>待申請出貨</span></div>
           <div class="kpi-value">${atSellerList.length} 批</div>
           <div class="kpi-meta">點進篩選並申請出貨</div>
         </button>
@@ -1392,7 +1706,7 @@
                           <span>已到 <b>${st.selfArrivedQty} 張</b></span>
                         </div>
                         <div class="item-tile-foot">
-                          ${st.supplySummary === "✅ 全到" ? `<span style="color:var(--mint-fg);font-weight:700;">✅ 全部到貨</span>` : esc(st.supplySummary || "點擊檢視或新增貨源")}
+                          ${st.supplySummary === "全到" ? `<span style="color:var(--mint-fg);font-weight:700;">全部到貨</span>` : esc(st.supplySummary || "點擊檢視或新增貨源")}
                         </div>
                       </div>
                     </button>
@@ -1422,7 +1736,7 @@
                         <span>餘 <b class="${remCls}">${st.remaining ?? "-"}</b></span>
                       </div>
                       <div class="item-tile-foot">
-                        ${st.supplySummary === "✅ 全到" ? `<span style="color:var(--mint-fg);font-weight:700;">✅ 全部到貨</span>` : esc(st.supplySummary || "點擊檢視或新增貨源")}
+                        ${st.supplySummary === "全到" ? `<span style="color:var(--mint-fg);font-weight:700;">全部到貨</span>` : esc(st.supplySummary || "點擊檢視或新增貨源")}
                       </div>
                     </div>
                   </button>
@@ -1458,7 +1772,7 @@
                     <td class="center">${statusBadge(st.selfStatus)}</td>
                     <td class="center"><b>${st.selfArrivedQty}</b> / ${st.selfQty}</td>
                     <td style="font-size:12px;color:var(--ink-secondary);max-width:280px;">
-                      ${st.supplySummary === "✅ 全到" ? `<span style="color:var(--mint-fg);font-weight:700;">✅ 全到</span>` : esc(st.supplySummary)}
+                      ${st.supplySummary === "全到" ? `<span style="color:var(--mint-fg);font-weight:700;">全到</span>` : esc(st.supplySummary)}
                     </td>
                   </tr>
                 `).join("")}
@@ -1500,7 +1814,7 @@
                       <td class="num">${st.grpQty || "-"} / ${st.socQty || "-"}</td>
                       <td class="center ${remCls}">${st.remaining === null ? "-" : st.remaining}</td>
                       <td style="font-size:12px;color:var(--ink-secondary);max-width:260px;">
-                        ${st.supplySummary === "✅ 全到" ? `<span style="color:var(--mint-fg);font-weight:700;">✅ 全到</span>` : esc(st.supplySummary)}
+                        ${st.supplySummary === "全到" ? `<span style="color:var(--mint-fg);font-weight:700;">全到</span>` : esc(st.supplySummary)}
                       </td>
                     </tr>
                   `;
@@ -1527,7 +1841,7 @@
                 <div class="m-card-metrics">
                   <span>自留 <b>${st.selfQty} 張</b> · 已到 <b>${st.selfArrivedQty} 張</b></span>
                 </div>
-                ${st.supplySummary ? `<div style="font-size:12px;color:var(--ink-secondary);">${st.supplySummary === "✅ 全到" ? `<span style="color:var(--mint-fg);font-weight:700;">✅ 全到</span>` : esc(st.supplySummary)}</div>` : ""}
+                ${st.supplySummary ? `<div style="font-size:12px;color:var(--ink-secondary);">${st.supplySummary === "全到" ? `<span style="color:var(--mint-fg);font-weight:700;">全到</span>` : esc(st.supplySummary)}</div>` : ""}
               </div>
             `;
           }
@@ -1549,7 +1863,7 @@
                 <span>社 <b>${st.socQty}</b></span>
                 <span>餘 <b class="${remCls}">${st.remaining ?? "-"}</b></span>
               </div>
-              ${st.supplySummary ? `<div style="font-size:12px;color:var(--ink-secondary);">${st.supplySummary === "✅ 全到" ? `<span style="color:var(--mint-fg);font-weight:700;">✅ 全到</span>` : esc(st.supplySummary)}</div>` : ""}
+              ${st.supplySummary ? `<div style="font-size:12px;color:var(--ink-secondary);">${st.supplySummary === "全到" ? `<span style="color:var(--mint-fg);font-weight:700;">全到</span>` : esc(st.supplySummary)}</div>` : ""}
             </div>
           `;
         }).join("")}
@@ -1604,8 +1918,7 @@
     root.innerHTML = `
       <div class="section-banner">
         <div class="section-banner-left">
-          <span class="section-banner-en">Supply</span>
-          <span class="section-banner-zh">貨源明細</span>
+          <span class="section-banner-title">貨源明細</span>
         </div>
         <div class="section-banner-actions">
           <button class="btn btn-primary btn-sm" id="supAddBtn">${svgIcon("plus")}<span>新增進貨</span></button>
@@ -1663,8 +1976,10 @@
                     <td class="num">${cost ? fmtNum(cost) : ""}</td>
                     <td style="font-size:12px;color:var(--ink-secondary);">${esc(s.note)}</td>
                     <td class="center" style="white-space:nowrap;">
-                      ${s.qty > 1 ? `<button class="btn btn-secondary btn-sm" data-split-sup="${esc(s.id)}">✂️</button>` : ""}
-                      <button class="btn btn-icon btn-sm" data-del-sup="${esc(s.id)}" title="刪除">🗑</button>
+                      <div style="display:inline-flex;align-items:center;gap:6px;">
+                        ${s.qty > 1 ? `<button class="btn btn-secondary btn-sm" data-split-sup="${esc(s.id)}">拆批</button>` : ""}
+                        <button class="drawer-icon-btn danger" data-del-sup="${esc(s.id)}" aria-label="刪除" title="刪除">${svgIcon("trash")}</button>
+                      </div>
                     </td>
                   </tr>
                 `;
@@ -1682,7 +1997,7 @@
                 <div class="m-card-title" data-open-item="${esc(s.itemName)}" style="cursor:pointer;">${esc(s.itemName)}</div>
                 <div class="field-hint">${esc(s.supplier)} · <b>${s.qty}</b> 張${s.rmbPrice ? ` · ${s.rmbPrice} RMB` : ""}${s.note ? ` · ${esc(s.note)}` : ""}</div>
               </div>
-              ${s.qty > 1 ? `<button class="btn btn-secondary btn-sm" data-split-sup="${esc(s.id)}">✂️ 拆批</button>` : ""}
+              ${s.qty > 1 ? `<button class="btn btn-secondary btn-sm" data-split-sup="${esc(s.id)}">拆批</button>` : ""}
             </div>
             ${supplyStageControlHtml(s)}
           </div>
@@ -1743,7 +2058,7 @@
           <span>可出總張數 <b>${totalCards} 張</b></span>
           <span>本次總應收 <b>${fmtMoney(totalAmt, "$0")}</b></span>
         </div>
-        ${socialList.length === 0 ? `<div class="panel empty-state">🎉 社群已到貨品項都出貨完畢！</div>` : `
+        ${socialList.length === 0 ? `<div class="panel empty-state">社群已到貨品項都出貨完畢</div>` : `
           <div class="cards-grid">
             ${socialList.map((e) => `
               <div class="ship-card">
@@ -1758,12 +2073,12 @@
                 <div class="ship-breakdown tabular">
                   <span>包手 <b>$${e.pkgFee}</b></span>
                   ${e.netDue ? `<span>待收/內退 <b>$${e.netDue}</b></span>` : ""}
-                  ${e.missingDueCount > 0 ? `<span style="color:var(--danger-fg);font-weight:700;">⚠ ${e.missingDueCount} 筆缺社群套價</span>` : ""}
+                  ${e.missingDueCount > 0 ? `<span style="color:var(--danger-fg);font-weight:700;">${e.missingDueCount} 筆缺社群套價</span>` : ""}
                   ${e.erbu ? `<span>二補 <b>$${e.erbu}</b></span>` : ""}
                 </div>
                 <div class="ship-actions">
-                  <button class="btn btn-soft btn-sm" data-copy-soc="${esc(e.buyer)}">📋 複製通知</button>
-                  <button class="btn btn-success btn-sm" data-ship-soc="${esc(e.buyer)}">✅ 全部已出貨</button>
+                  <button class="btn btn-soft btn-sm" data-copy-soc="${esc(e.buyer)}">${svgIcon("copy")}<span>複製通知</span></button>
+                  <button class="btn btn-success btn-sm" data-ship-soc="${esc(e.buyer)}">全部已出貨</button>
                 </div>
               </div>
             `).join("")}
@@ -1796,11 +2111,11 @@
                 ${e.domTotal > 0 ? `<span>境內二補 <b style="color:var(--danger-fg);">$${e.domTotal}</b></span>` : ""}
                 ${e.intlTotal > 0 ? `<span>國際二補 <b style="color:var(--danger-fg);">$${e.intlTotal}</b></span>` : ""}
                 ${e.unpaidTotal > 0 ? `<span>未付貨款 <b style="color:var(--warn-fg);">$${e.unpaidTotal}</b></span>` : ""}
-                ${e.unpaidMissingCount > 0 ? `<span style="color:var(--danger-fg);font-weight:700;">⚠ ${e.unpaidMissingCount} 筆未付缺群組套價</span>` : ""}
+                ${e.unpaidMissingCount > 0 ? `<span style="color:var(--danger-fg);font-weight:700;">${e.unpaidMissingCount} 筆未付缺群組套價</span>` : ""}
               </div>
               <div class="ship-actions">
-                <button class="btn btn-soft btn-sm" data-copy-bb="${esc(e.buyer)}">📋 複製對帳</button>
-                ${e.erbuTotal > 0 ? `<button class="btn btn-success btn-sm" data-clear-erbu="${esc(e.buyer)}">💰 結清二補</button>` : ""}
+                <button class="btn btn-soft btn-sm" data-copy-bb="${esc(e.buyer)}">${svgIcon("copy")}<span>複製對帳</span></button>
+                ${e.erbuTotal > 0 ? `<button class="btn btn-success btn-sm" data-clear-erbu="${esc(e.buyer)}">結清二補</button>` : ""}
               </div>
             </div>
           `).join("")}
@@ -1813,7 +2128,7 @@
           <span>未付筆數 <b>${unpaidList.length} 筆</b></span>
           <span>已知待收總額 <b>${fmtMoney(knownSum, "$0")}</b></span>
         </div>
-        ${unpaidList.length === 0 ? `<div class="panel empty-state">✨ 目前沒有未付欠款！</div>` : `
+        ${unpaidList.length === 0 ? `<div class="panel empty-state">目前沒有未付欠款</div>` : `
           <div class="panel">
             ${unpaidList.map((o) => {
               const amtCtrl =
@@ -1821,7 +2136,7 @@
                   ? `<span style="font-size:12px;font-weight:700;color:var(--warn-fg);">待收 $${o.effectiveDue}</span><input class="inline-num" type="number" step="1" data-unpaid-amt="${esc(o.id)}" value="" placeholder="${o.effectiveDue}" />`
                   : o.dueSource === "manual"
                   ? `<label style="font-size:12px;color:var(--ink-secondary);">手動 $</label><input class="inline-num" type="number" step="1" data-unpaid-amt="${esc(o.id)}" value="${o.due}" placeholder="補金額" />`
-                  : `<span style="font-size:12px;color:var(--danger-fg);font-weight:700;">⚠ 缺套價</span><input class="inline-num" type="number" step="1" data-unpaid-amt="${esc(o.id)}" value="" placeholder="補金額" style="border-color:var(--danger-fg);background:var(--danger-bg);" />`;
+                  : `<span style="font-size:12px;color:var(--danger-fg);font-weight:700;">缺套價</span><input class="inline-num" type="number" step="1" data-unpaid-amt="${esc(o.id)}" value="" placeholder="補金額" style="border-color:var(--danger-fg);background:var(--danger-bg);" />`;
               return `
                 <div class="quick-row" style="padding:13px 16px;flex-wrap:wrap;">
                   <div class="quick-row-main" style="min-width:180px;">
@@ -1846,20 +2161,19 @@
     root.innerHTML = `
       <div class="section-banner">
         <div class="section-banner-left">
-          <span class="section-banner-en">Shipping &amp; Billing</span>
-          <span class="section-banner-zh">出貨 &amp; 追款</span>
+          <span class="section-banner-title">出貨 &amp; 追款</span>
         </div>
       </div>
 
       <div class="subtab-bar">
         <button class="subtab-btn ${ui.shippingSub === "social" ? "active" : ""}" data-ship-sub="social">
-          📦 社群待出貨 <span class="subtab-count">${socialList.length}</span>
+          社群待出貨 <span class="subtab-count">${socialList.length}</span>
         </button>
         <button class="subtab-btn ${ui.shippingSub === "bingbing" ? "active" : ""}" data-ship-sub="bingbing">
-          🐹 冰冰群二補 <span class="subtab-count">${bbList.filter((b) => b.erbuTotal > 0).length}</span>
+          冰冰群二補 <span class="subtab-count">${bbList.filter((b) => b.erbuTotal > 0).length}</span>
         </button>
         <button class="subtab-btn ${ui.shippingSub === "unpaid" ? "active" : ""}" data-ship-sub="unpaid">
-          ⚠️ 未付追款 <span class="subtab-count">${unpaidList.length}</span>
+          未付追款 <span class="subtab-count">${unpaidList.length}</span>
         </button>
       </div>
 
@@ -1882,7 +2196,7 @@
       btn.onclick = () => {
         const buyer = btn.dataset.shipSoc;
         const cnt = store.markBuyerShipped(buyer, "社群");
-        showToast(`✅ ${buyer} 的 ${cnt} 筆商品已標記為已出貨`, { undoable: true });
+        showToast(`${buyer} 的 ${cnt} 筆商品已標記為已出貨`, { undoable: true });
       };
     });
     root.querySelectorAll("[data-copy-bb]").forEach((btn) => {
@@ -1895,7 +2209,7 @@
       btn.onclick = () => {
         const buyer = btn.dataset.clearErbu;
         store.clearBuyerErbu(buyer);
-        showToast(`💰 已結清 ${buyer} 的二補金額`, { undoable: true });
+        showToast(`已結清 ${buyer} 的二補金額`, { undoable: true });
       };
     });
     root.querySelectorAll("[data-unpaid-amt]").forEach((inp) => {
@@ -1926,11 +2240,10 @@
     root.innerHTML = `
       <div class="section-banner">
         <div class="section-banner-left">
-          <span class="section-banner-en">Orders</span>
-          <span class="section-banner-zh">訂單明細</span>
+          <span class="section-banner-title">訂單明細</span>
         </div>
         <div class="section-banner-actions">
-          <button class="btn btn-soft btn-sm" id="ordBatchBtn">${svgIcon("sparkle")}<span>批次貼上</span></button>
+          <button class="btn btn-soft btn-sm" id="ordBatchBtn">批次貼上</button>
           <button class="btn btn-primary btn-sm" id="ordAddBtn">${svgIcon("plus")}<span>新增喊單</span></button>
         </div>
       </div>
@@ -1988,7 +2301,7 @@
                     : dueInfo.source === "auto"
                     ? `<td class="num" style="color:var(--warn-fg);font-weight:700;">$${dueInfo.amount}</td>`
                     : dueInfo.source === "missing"
-                    ? `<td class="num"><span style="color:var(--danger-fg);font-weight:700;">⚠缺套價</span></td>`
+                    ? `<td class="num"><span style="color:var(--danger-fg);font-weight:700;">缺套價</span></td>`
                     : `<td class="num"></td>`;
                 return `
                   <tr class="${o.shipStatus === "已出貨" ? "faded" : ""}">
@@ -2001,8 +2314,10 @@
                     <td class="num" style="color:${erbuTxt ? "var(--danger-fg)" : ""};font-weight:${erbuTxt ? 700 : 400};">${erbuTxt}</td>
                     <td class="center">${statusBadge(eff)}</td>
                     <td class="center" style="white-space:nowrap;">
-                      <button class="btn btn-secondary btn-sm" data-toggle-ship="${esc(o.id)}">${o.shipStatus === "已出貨" ? "復原" : "已出"}</button>
-                      <button class="btn btn-icon btn-sm" data-edit-ord="${esc(o.id)}" title="編輯">✏️</button>
+                      <div style="display:inline-flex;align-items:center;gap:6px;">
+                        <button class="btn btn-secondary btn-sm" data-toggle-ship="${esc(o.id)}">${o.shipStatus === "已出貨" ? "復原" : "已出"}</button>
+                        <button class="drawer-icon-btn" data-edit-ord="${esc(o.id)}" aria-label="編輯訂單" title="編輯">${svgIcon("edit")}</button>
+                      </div>
                     </td>
                   </tr>
                 `;
@@ -2022,7 +2337,7 @@
               : dueInfo.source === "auto"
               ? `<span style="font-weight:700;color:var(--warn-fg);">待收 $${dueInfo.amount}</span>`
               : dueInfo.source === "missing"
-              ? `<span style="font-weight:700;color:var(--danger-fg);">⚠ 缺套價</span>`
+              ? `<span style="font-weight:700;color:var(--danger-fg);">缺套價</span>`
               : "";
           return `
             <div class="m-card ${o.shipStatus === "已出貨" ? "faded" : ""}">
@@ -2043,7 +2358,7 @@
                 </div>
                 <div style="display:flex;gap:6px;">
                   <button class="btn btn-secondary btn-sm" data-toggle-ship="${esc(o.id)}">${o.shipStatus === "已出貨" ? "復原" : "已出貨"}</button>
-                  <button class="btn btn-icon btn-sm" data-edit-ord="${esc(o.id)}">✏️</button>
+                  <button class="drawer-icon-btn" data-edit-ord="${esc(o.id)}" aria-label="編輯訂單">${svgIcon("edit")}</button>
                 </div>
               </div>
             </div>
@@ -2102,7 +2417,7 @@
       <div class="auth-gate-wrap">
         <div class="auth-gate-card">
           <div class="auth-gate-head">
-            <div class="auth-gate-icon"><img src="./icon.png?v=23" alt="小哈比車車" /></div>
+            <div class="auth-gate-icon"><img src="./icon.png?v=24" alt="小哈比車車" /></div>
             <h1 class="auth-gate-title">小哈比車車</h1>
             <p class="auth-gate-sub">私人拼車後台</p>
           </div>
@@ -2116,10 +2431,10 @@
               <input name="apiToken" type="password" required placeholder="你在 Code.gs 設定的密碼" autocomplete="current-password" />
             </div>
             <div id="authGateErr" class="field-hint" style="color:var(--danger-fg);font-weight:700;" hidden></div>
-            <button type="submit" class="btn btn-primary" id="authGateSubmitBtn" style="min-height:42px;width:100%;">☁️ 連線並同步資料</button>
+            <button type="submit" class="btn btn-primary" id="authGateSubmitBtn" style="min-height:42px;width:100%;">連線並同步資料</button>
             <div class="auth-gate-divider">或</div>
             <div style="display:flex;gap:8px;">
-              <button type="button" class="btn btn-secondary" id="gateImportBtn" style="flex:1;">📂 匯入 JSON</button>
+              <button type="button" class="btn btn-secondary" id="gateImportBtn" style="flex:1;">匯入 JSON</button>
               <input type="file" id="gateImportInput" accept=".json" hidden />
               <button type="button" class="btn btn-soft" id="gateOfflineBtn" style="flex:1;">先離線使用</button>
             </div>
@@ -2139,13 +2454,13 @@
       try {
         const fd = new FormData(form);
         await store.testAndConnect(fd.get("gasUrl"), fd.get("apiToken"));
-        showToast("☁️ 已成功連線並同步最新試算表資料！");
+        showToast("已成功連線並同步最新試算表資料");
       } catch (err) {
         errEl.textContent = err.message || "連線失敗，請檢查網址與密碼";
         errEl.hidden = false;
       } finally {
         submitBtn.disabled = false;
-        submitBtn.textContent = "☁️ 連線並同步資料";
+        submitBtn.textContent = "連線並同步資料";
       }
     });
     root.querySelector("#gateImportBtn").onclick = () => root.querySelector("#gateImportInput").click();
@@ -2175,10 +2490,10 @@
     const statusMsg = !connected
       ? "尚未連線雲端"
       : store.syncStatus === "syncing"
-      ? "🔄 正在與 ⭐️✨🌟💫 同步中..."
+      ? "正在與 ⭐️✨🌟💫 同步中..."
       : store.syncStatus === "error"
-      ? `⚠️ 同步失敗：${esc(store.lastError || "請檢查網路或密碼")}`
-      : `✅ 已連線雲端｜上次同步：${formatSyncTime(store.config.lastSyncAt)}`;
+      ? `同步失敗：${esc(store.lastError || "請檢查網路或密碼")}`
+      : `已連線雲端｜上次同步：${formatSyncTime(store.config.lastSyncAt)}`;
     const hasSheetLinks = store.config.publicCarpoolUrl || store.config.publicBingbingUrl || store.config.privateMasterUrl;
     const prevQ = ui.syncPreviewSearch.trim().toLowerCase();
     const filteredDjBuyers = !prevQ
@@ -2192,14 +2507,13 @@
     root.innerHTML = `
       <div class="section-banner">
         <div class="section-banner-left">
-          <span class="section-banner-en">Sync &amp; Archive</span>
-          <span class="section-banner-zh">同步 &amp; 存檔</span>
+          <span class="section-banner-title">同步 &amp; 存檔</span>
         </div>
       </div>
 
       <div class="sync-grid">
         <div class="panel">
-          <div class="panel-header"><h2 class="panel-title">☁️ 雲端同步（Google 試算表）</h2></div>
+          <div class="panel-header"><h2 class="panel-title">雲端同步（Google 試算表）</h2></div>
           <div class="panel-body" style="display:flex;flex-direction:column;gap:12px;">
             <div class="cloud-status-banner ${statusCls}">
               <span>${statusMsg}</span>
@@ -2207,17 +2521,17 @@
 
             ${connected ? `
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button class="btn btn-primary btn-sm" id="cloudPullBtn">⬇️ 從試算表拉取最新</button>
-                <button class="btn btn-soft btn-sm" id="cloudPushBtn">⬆️ 立即寫回 ⭐️✨🌟💫</button>
-                <button class="btn btn-secondary btn-sm" id="copyMagicLinkBtn">📱 複製手機快速登入連結</button>
+                <button class="btn btn-primary btn-sm" id="cloudPullBtn">從試算表拉取最新</button>
+                <button class="btn btn-soft btn-sm" id="cloudPushBtn">立即寫回 ⭐️✨🌟💫</button>
+                <button class="btn btn-secondary btn-sm" id="copyMagicLinkBtn">複製手機快速登入連結</button>
               </div>
               <label class="toggle-line">
                 <input type="checkbox" id="autoSyncChk" ${store.config.autoSync ? "checked" : ""} />
                 <span>修改後自動同步</span>
               </label>
               <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--border-tile);">
-                <button class="btn btn-success btn-sm" id="cloudPushPublicBtn">📣 一鍵發布到對外公開表</button>
-                <button class="btn btn-danger-soft btn-sm" id="cloudLogoutBtn">🔒 登出此裝置</button>
+                <button class="btn btn-success btn-sm" id="cloudPushPublicBtn">一鍵發布到對外公開表</button>
+                <button class="btn btn-danger-soft btn-sm" id="cloudLogoutBtn">登出此裝置</button>
               </div>
             ` : `
               <form id="cloudConnectForm" style="display:flex;flex-direction:column;gap:10px;">
@@ -2229,14 +2543,14 @@
                   <label>專屬存取密碼（API_TOKEN）</label>
                   <input name="apiToken" type="password" required placeholder="你在 Code.gs 設定的密碼" autocomplete="current-password" />
                 </div>
-                <button type="submit" class="btn btn-primary btn-sm" id="cloudConnectBtn" style="align-self:flex-start;">☁️ 連線並拉取最新資料</button>
+                <button type="submit" class="btn btn-primary btn-sm" id="cloudConnectBtn" style="align-self:flex-start;">連線並拉取最新資料</button>
               </form>
             `}
           </div>
         </div>
 
         <div class="panel">
-          <div class="panel-header"><h2 class="panel-title">💰 獲利總覽 &amp; JSON 永久備份</h2></div>
+          <div class="panel-header"><h2 class="panel-title">獲利總覽 &amp; JSON 永久備份</h2></div>
           <div class="panel-body" style="display:flex;flex-direction:column;gap:12px;">
             <div class="profit-kpis">
               <div class="profit-box">
@@ -2253,10 +2567,10 @@
               </div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--border-tile);">
-              <button class="btn btn-primary btn-sm" id="exportJsonBtn">💾 下載 JSON 備份</button>
-              <button class="btn btn-secondary btn-sm" id="importJsonBtn">📂 匯入還原</button>
+              <button class="btn btn-primary btn-sm" id="exportJsonBtn">下載 JSON 備份</button>
+              <button class="btn btn-secondary btn-sm" id="importJsonBtn">匯入還原</button>
               <input type="file" id="importFileInput" accept=".json" hidden />
-              <button class="btn btn-danger-soft btn-sm" id="resetSeedBtn">🔄 ${connected ? "重新從試算表載入" : "重置回本地快照"}</button>
+              <button class="btn btn-danger-soft btn-sm" id="resetSeedBtn">${connected ? "重新從試算表載入" : "重置回本地快照"}</button>
             </div>
             ${hasSheetLinks ? `
               <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:12px;padding-top:6px;">
@@ -2272,9 +2586,9 @@
       <div class="panel">
         <div class="panel-header" style="flex-wrap:wrap;">
           <div class="deck-tabs">
-            <button class="filter-pill ${ui.syncPreview === "dj" ? "active" : ""}" data-sync-prev="dj">📣 咚囧漢・商品進度 <span class="pill-count">${pub.djItems.length}</span></button>
-            <button class="filter-pill ${ui.syncPreview === "dj_buyers" ? "active" : ""}" data-sync-prev="dj_buyers">💳 咚囧漢・車員核對總覽 <span class="pill-count">${pub.djBuyers.length}</span></button>
-            <button class="filter-pill ${ui.syncPreview === "bb" ? "active" : ""}" data-sync-prev="bb">🐹 冰冰群・對外預覽 <span class="pill-count">${pub.bbSummary.length}</span></button>
+            <button class="filter-pill ${ui.syncPreview === "dj" ? "active" : ""}" data-sync-prev="dj">咚囧漢・商品進度 <span class="pill-count">${pub.djItems.length}</span></button>
+            <button class="filter-pill ${ui.syncPreview === "dj_buyers" ? "active" : ""}" data-sync-prev="dj_buyers">咚囧漢・車員核對總覽 <span class="pill-count">${pub.djBuyers.length}</span></button>
+            <button class="filter-pill ${ui.syncPreview === "bb" ? "active" : ""}" data-sync-prev="bb">冰冰群・對外預覽 <span class="pill-count">${pub.bbSummary.length}</span></button>
           </div>
           <button class="btn btn-soft btn-sm" id="copyTsvBtn">${svgIcon("copy")}<span>複製表格</span></button>
         </div>
@@ -2310,14 +2624,14 @@
                   <tr><td colspan="7" class="center" style="color:var(--ink-secondary);padding:20px;">找不到符合「${esc(ui.syncPreviewSearch)}」的車員紀錄</td></tr>
                 ` : filteredDjBuyers.map((b) => {
                   const itemLines = [];
-                  if (b.arrivedItems.length) itemLines.push(`<div>✅ <strong>已到貨：</strong>${esc(b.arrivedItems.join("、"))}</div>`);
-                  if (b.waitingItems.length) itemLines.push(`<div style="color:var(--ink-secondary);">⏳ 未到貨：${esc(b.waitingItems.join("、"))}</div>`);
-                  if (b.shippedItems.length) itemLines.push(`<div style="color:#94A3B8;">📦 已出貨：${esc(b.shippedItems.join("、"))}</div>`);
+                  if (b.arrivedItems.length) itemLines.push(`<div><strong>已到貨：</strong>${esc(b.arrivedItems.join("、"))}</div>`);
+                  if (b.waitingItems.length) itemLines.push(`<div style="color:var(--ink-secondary);">未到貨：${esc(b.waitingItems.join("、"))}</div>`);
+                  if (b.shippedItems.length) itemLines.push(`<div style="color:#94A3B8;">已出貨：${esc(b.shippedItems.join("、"))}</div>`);
                   const statusSummary = b.activeQty === 0
                     ? `<span class="badge badge-已出貨">已出清</span>`
                     : `${b.arrivedQty ? `<strong>已到 ${b.arrivedQty}</strong>` : `<span style="color:var(--ink-secondary);">已到 0</span>`}${b.waitingQty ? `<br><span style="font-size:11.5px;color:var(--ink-secondary);">未到 ${b.waitingQty}</span>` : ""}`;
                   const dueHtml = b.missingDueCount > 0 && b.dueTotal === 0
-                    ? `<span style="color:var(--danger-fg);font-weight:700;font-size:12px;">⚠缺套價</span>`
+                    ? `<span style="color:var(--danger-fg);font-weight:700;font-size:12px;">缺套價</span>`
                     : b.dueTotal > 0
                     ? `<span style="color:var(--danger-fg);font-weight:700;">${fmtMoney(b.dueTotal)}</span>`
                     : b.dueTotal < 0
@@ -2340,7 +2654,7 @@
                       <td class="num" style="white-space:nowrap;">${pkgHtml}</td>
                       <td class="num" style="white-space:nowrap;">
                         ${b.totalToPay !== 0 ? `<strong style="color:${totalColor};">${fmtMoney(b.totalToPay)}</strong>` : "-"}
-                        ${b.missingDueCount > 0 ? `<div style="font-size:10.5px;color:var(--danger-fg);">⚠含缺套價</div>` : ""}
+                        ${b.missingDueCount > 0 ? `<div style="font-size:10.5px;color:var(--danger-fg);">含缺套價</div>` : ""}
                       </td>
                     </tr>
                   `;
@@ -2379,12 +2693,12 @@
         try {
           const fd = new FormData(connForm);
           await store.testAndConnect(fd.get("gasUrl"), fd.get("apiToken"));
-          showToast("☁️ 已成功連線並同步最新試算表資料！");
+          showToast("已成功連線並同步最新試算表資料");
         } catch (err) {
           showToast(err.message || "連線失敗");
         } finally {
           btn.disabled = false;
-          btn.textContent = "☁️ 連線並拉取最新資料";
+          btn.textContent = "連線並拉取最新資料";
         }
       });
     }
@@ -2393,7 +2707,7 @@
       pullBtn.onclick = async () => {
         try {
           await store.pullFromCloud();
-          showToast("⬇️ 已從 ⭐️✨🌟💫 拉取最新資料");
+          showToast("已從 ⭐️✨🌟💫 拉取最新資料");
         } catch (err) {
           showToast(err.message || "拉取失敗");
         }
@@ -2404,7 +2718,7 @@
       pushBtn.onclick = async () => {
         try {
           await store.pushToCloud();
-          showToast("⬆️ 已寫回 ⭐️✨🌟💫");
+          showToast("已寫回 ⭐️✨🌟💫");
         } catch (err) {
           showToast(err.message || "寫回失敗");
         }
@@ -2414,7 +2728,7 @@
     if (magicBtn) {
       magicBtn.onclick = () => {
         const url = store.buildMagicSetupUrl();
-        copyText(url, "📱 已複製手機快速登入連結！在手機瀏覽器打開就能直接同步");
+        copyText(url, "已複製手機快速登入連結");
       };
     }
     const autoChk = root.querySelector("#autoSyncChk");
@@ -2430,7 +2744,7 @@
         if (!confirm("確定要把目前「純進度預覽（不含成本／獲利）」發布到對外兩份公開試算表嗎？")) return;
         try {
           await store.pushPublicToCloud();
-          showToast("📣 已發布到兩份對外公開進度表！");
+          showToast("已發布到兩份對外公開進度表");
         } catch (err) {
           showToast(err.message || "發布失敗");
         }
@@ -2611,7 +2925,7 @@
       }
       try {
         await store.pullFromCloud();
-        showToast("☁️ 已同步最新試算表資料");
+        showToast("已同步最新試算表資料");
       } catch (err) {
         showToast(err.message || "同步失敗");
         switchTab("sync");
@@ -2634,7 +2948,7 @@
       render();
       try {
         await store.pullFromCloud();
-        showToast("✨ 已自動連線並同步最新試算表資料！");
+        showToast("已自動連線並同步最新試算表資料");
       } catch (err) {
         showToast(err.message || "快速登入失敗，請檢查連結或密碼");
       }
