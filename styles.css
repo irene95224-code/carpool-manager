@@ -1248,8 +1248,8 @@ body.auth-locked #syncStatusChip {
   white-space: nowrap;
 }
 
-.badge-已到貨 { background: var(--st-arrived-bg); color: var(--st-arrived-fg); border: 1px solid #bbd9ee; border-radius: 5px; }
-.badge-部分到貨 { background: var(--st-partial-bg); color: var(--st-partial-fg); border: 1px solid #e5d48d; border-radius: 5px; }
+.badge-已到貨 { background: transparent; color: #3a7298; border: none; padding: 1px 2px; font-weight: 600; }
+.badge-部分到貨 { background: transparent; color: #9a6b18; border: none; padding: 1px 2px; font-weight: 600; }
 .badge-集運處理中 { background: transparent; color: var(--mint-fg); border: none; padding: 1px 2px; font-weight: 600; }
 .badge-賣家處理中 { background: transparent; color: var(--lavender-fg); border: none; padding: 1px 2px; font-weight: 600; }
 .badge-已下單 { background: transparent; color: var(--ink-secondary); border: none; padding: 1px 2px; font-weight: 600; }
@@ -1374,13 +1374,57 @@ body.auth-locked #syncStatusChip {
 .pay-badge-免付.badge-tap:hover { background: #f1f5f9; border-color: var(--border); color: var(--ink-secondary); }
 
 .erbu-flag {
-  background: #fdf2f5;
-  color: #b04a68;
-  border: 1px solid #f2d3dc;
-  font-size: 10.5px;
+  background: transparent;
+  color: #9a8f84;
+  border: none;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 0;
+}
+
+.card-stat-strip {
+  display: flex;
+  align-items: center;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-tile);
+  border-radius: 6px;
+  overflow: hidden;
+  width: 100%;
+}
+
+.card-stat-cell {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  font-size: 12px;
+  color: var(--ink-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.card-stat-cell + .card-stat-cell {
+  border-left: 1px solid var(--border-tile);
+}
+
+.card-stat-cell b {
+  color: var(--ink);
   font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 5px;
+}
+
+.card-stat-cell.hi b {
+  color: var(--accent-deep);
+}
+
+.card-status-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: var(--ink-secondary);
 }
 
 .rem-pos { color: var(--mint-fg); font-weight: 700; }

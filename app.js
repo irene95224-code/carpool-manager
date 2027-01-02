@@ -99,6 +99,51 @@
     return parts.join(" · ");
   }
 
+  function shortCardStatus(status) {
+    if (status === "已到貨") return "已到";
+    if (status === "部分到貨") return "部分到";
+    return status;
+  }
+
+  function renderCardStatusRow(st, isDone) {
+    const parts = [];
+    if (isDone) {
+      parts.push(`<span>已結案</span>`);
+    } else {
+      if (st.socQty > 0) {
+        parts.push(`<span>社群 <span class="badge-${esc(st.socStatus)}">${esc(shortCardStatus(st.socStatus))}</span></span>`);
+      }
+      if (st.grpQty > 0) {
+        parts.push(`<span>群組 <span class="badge-${esc(st.grpStatus)}">${esc(shortCardStatus(st.grpStatus))}</span></span>`);
+      }
+      if (st.socQty === 0 && st.grpQty === 0 && st.selfQty > 0) {
+        parts.push(`<span>自留 <span class="badge-${esc(st.selfStatus)}">${esc(shortCardStatus(st.selfStatus))}</span></span>`);
+      }
+      if (st.supplySummary && st.supplySummary !== "全到") {
+        parts.push(`<span style="color:var(--ink-muted);">${esc(st.supplySummary)}</span>`);
+      }
+    }
+    return parts.length ? `<div class="card-status-row">${parts.join("")}</div>` : "";
+  }
+
+  function renderCardStatStrip(st) {
+    const cells = [];
+    if (st.onHandBuyerQty > 0) cells.push({ label: "待寄", val: st.onHandBuyerQty, hi: true });
+    if (st.shippedQty > 0) cells.push({ label: "寄", val: st.shippedQty });
+    if (st.onHandSelfQty > 0) cells.push({ label: "自留", val: st.onHandSelfQty });
+    if (st.totalSupply > 0 && st.arrived < st.totalSupply) {
+      cells.push({ label: "到", val: `${st.arrived}/${st.totalSupply}` });
+    } else if (cells.length <= 1 && st.totalSupply > 0) {
+      cells.push({ label: "總共", val: st.totalSupply });
+    }
+    if (cells.length === 0) return "";
+    return `
+      <div class="card-stat-strip tabular">
+        ${cells.map((c) => `<div class="card-stat-cell ${c.hi ? "hi" : ""}"><span>${esc(c.label)}</span><b>${esc(c.val)}</b></div>`).join("")}
+      </div>
+    `;
+  }
+
   function fmtMoney(n, dash = "-") {
     if (n === null || n === undefined || n === "" || Number.isNaN(Number(n))) return dash;
     return `$${Number(n).toLocaleString("zh-Hant-TW")}`;
@@ -1743,7 +1788,7 @@
                   <button class="item-tile ${isDone ? "faded" : ""}" data-open-item="${esc(st.item.name)}" type="button">
                     <div class="item-tile-cap ${capCls}">
                       <span class="item-tile-cat">${esc(st.item.category || "未分類")}</span>
-                      ${st.item.erbu === "需二補" ? `<span class="erbu-flag">需二補</span>` : statusBadge(st.socStatus !== "-" ? st.socStatus : st.grpStatus)}
+                      ${st.item.erbu === "需二補" ? `<span class="erbu-flag">需二補</span>` : ""}
                     </div>
                     <div class="item-tile-body">
                       <div class="item-tile-title">${esc(st.item.name)}</div>
@@ -1751,23 +1796,8 @@
                         const buyers = [...new Set(st.orders.filter((o) => String(o.buyer || "").toLowerCase().includes(q)).map((o) => o.buyer))];
                         return buyers.length ? `<div class="buyer-match-hint">符合買家：${esc(buyers.join("、"))}</div>` : "";
                       })() : ""}
-                      <div class="item-tile-statuses">
-                        <span>社群 ${statusBadge(st.socStatus)}</span>
-                        <span>群組 ${statusBadge(st.grpStatus)}</span>
-                      </div>
-                      <div class="item-tile-metrics">
-                        <span>進/到 <b>${st.totalSupply || 0}/${st.arrived || 0}</b></span>
-                        <span>群 <b>${st.grpQty}</b></span>
-                        <span>社 <b>${st.socQty}</b></span>
-                        <span>餘 <b class="${remCls}">${st.remaining ?? "-"}</b></span>
-                      </div>
-                      ${(() => {
-                        const hs = formatHandSummary(st);
-                        return hs ? `<div class="field-hint tabular" style="font-weight:600;color:var(--ink-secondary);">${esc(hs)}</div>` : "";
-                      })()}
-                      <div class="item-tile-foot">
-                        ${st.supplySummary === "全到" ? `<span style="color:var(--mint-fg);font-weight:700;">全部到貨</span>` : esc(st.supplySummary || "點擊檢視或新增貨源")}
-                      </div>
+                      ${renderCardStatusRow(st, isDone)}
+                      ${renderCardStatStrip(st)}
                     </div>
                   </button>
                 `;
@@ -1895,28 +1925,15 @@
           return `
             <div class="m-card ${isDone ? "faded" : ""}" data-open-item="${esc(st.item.name)}" style="cursor:pointer;">
               <div class="m-card-top">
-                <div class="m-card-title">${esc(st.item.name)} ${st.item.erbu === "需二補" ? `<span class="erbu-flag">需二補</span>` : ""}</div>
+                <div class="m-card-title">${esc(st.item.name)} ${st.item.erbu === "需二補" ? `<span class="erbu-flag" style="margin-left:4px;">需二補</span>` : ""}</div>
                 <span class="field-hint">›</span>
               </div>
               ${q ? (() => {
                 const buyers = [...new Set(st.orders.filter((o) => String(o.buyer || "").toLowerCase().includes(q)).map((o) => o.buyer))];
                 return buyers.length ? `<div class="buyer-match-hint">符合買家：${esc(buyers.join("、"))}</div>` : "";
               })() : ""}
-              <div class="m-card-row" style="justify-content:flex-start;gap:8px;">
-                <span>社群 ${statusBadge(st.socStatus)}</span>
-                <span>群組 ${statusBadge(st.grpStatus)}</span>
-              </div>
-              <div class="m-card-metrics">
-                <span>進/到 <b>${st.totalSupply || 0}/${st.arrived || 0}</b></span>
-                <span>群 <b>${st.grpQty}</b></span>
-                <span>社 <b>${st.socQty}</b></span>
-                <span>餘 <b class="${remCls}">${st.remaining ?? "-"}</b></span>
-              </div>
-              ${(() => {
-                const hs = formatHandSummary(st);
-                return hs ? `<div class="field-hint tabular" style="font-weight:600;color:var(--ink-secondary);">${esc(hs)}</div>` : "";
-              })()}
-              ${st.supplySummary ? `<div style="font-size:12px;color:var(--ink-secondary);">${st.supplySummary === "全到" ? `<span style="color:var(--mint-fg);font-weight:700;">全到</span>` : esc(st.supplySummary)}</div>` : ""}
+              ${renderCardStatusRow(st, isDone)}
+              ${renderCardStatStrip(st)}
             </div>
           `;
         }).join("")}
@@ -2550,7 +2567,7 @@
       <div class="auth-gate-wrap">
         <div class="auth-gate-card">
           <div class="auth-gate-head">
-            <div class="auth-gate-icon"><img src="./icon.png?v=30" alt="小哈比車車" /></div>
+            <div class="auth-gate-icon"><img src="./icon.png?v=31" alt="小哈比車車" /></div>
             <h1 class="auth-gate-title">小哈比車車</h1>
             <p class="auth-gate-sub">私人拼車後台</p>
           </div>
