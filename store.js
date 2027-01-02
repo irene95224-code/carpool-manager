@@ -548,6 +548,13 @@
       const grpUnshipped = orders
         .filter((o) => o.channel === "冰冰群" && o.shipStatus !== "已出貨")
         .reduce((acc, o) => acc + (Number(o.qty) || 0), 0);
+      const shippedQty = orders
+        .filter((o) => o.channel !== "自留" && o.shipStatus === "已出貨")
+        .reduce((acc, o) => acc + (Number(o.qty) || 0), 0);
+      const unshippedBuyerQty = socUnshipped + grpUnshipped;
+      const onHandTotal = Math.max(0, arr - shippedQty);
+      const onHandBuyerQty = Math.min(onHandTotal, unshippedBuyerQty);
+      const onHandSelfQty = Math.max(0, onHandTotal - onHandBuyerQty);
 
       // Community-first waterfall
       let socStatus = "-";
@@ -632,6 +639,10 @@
         remaining,
         socUnshipped,
         grpUnshipped,
+        shippedQty,
+        onHandTotal,
+        onHandBuyerQty,
+        onHandSelfQty,
         socStatus,
         grpStatus,
         bestRank,

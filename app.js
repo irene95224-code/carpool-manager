@@ -91,6 +91,14 @@
     return v === 0 ? dash : v.toLocaleString("zh-Hant-TW");
   }
 
+  function formatHandSummary(st) {
+    const parts = [];
+    if (st.shippedQty > 0) parts.push(`寄 ${st.shippedQty}`);
+    if (st.onHandBuyerQty > 0) parts.push(`待寄 ${st.onHandBuyerQty}`);
+    if (st.onHandSelfQty > 0) parts.push(`自留 ${st.onHandSelfQty}`);
+    return parts.join(" · ");
+  }
+
   function fmtMoney(n, dash = "-") {
     if (n === null || n === undefined || n === "" || Number.isNaN(Number(n))) return dash;
     return `$${Number(n).toLocaleString("zh-Hant-TW")}`;
@@ -1381,6 +1389,13 @@
         <div class="detail-stat"><div class="detail-stat-label">自留</div><div class="detail-stat-val ${remClass}">${st.remaining ?? "-"}</div></div>
       </div>
 
+      ${(() => {
+        const hs = formatHandSummary(st);
+        return hs
+          ? `<div class="field-hint tabular" style="margin-top:-10px;padding:0 2px;font-weight:600;color:var(--ink-secondary);">${esc(hs)}</div>`
+          : "";
+      })()}
+
       ${st.item.groupPrice !== null || st.item.socialPrice !== null || st.sales !== null || st.cost !== null ? `
         <div class="m-card-metrics" style="justify-content:space-between;flex-wrap:wrap;gap:6px 12px;">
           ${st.item.groupPrice !== null ? `<span>群組套價 <b>${fmtMoney(st.item.groupPrice)}</b></span>` : ""}
@@ -1746,6 +1761,10 @@
                         <span>社 <b>${st.socQty}</b></span>
                         <span>餘 <b class="${remCls}">${st.remaining ?? "-"}</b></span>
                       </div>
+                      ${(() => {
+                        const hs = formatHandSummary(st);
+                        return hs ? `<div class="field-hint tabular" style="font-weight:600;color:var(--ink-secondary);">${esc(hs)}</div>` : "";
+                      })()}
                       <div class="item-tile-foot">
                         ${st.supplySummary === "全到" ? `<span style="color:var(--mint-fg);font-weight:700;">全部到貨</span>` : esc(st.supplySummary || "點擊檢視或新增貨源")}
                       </div>
@@ -1808,13 +1827,15 @@
                   <th class="num">總進/已到</th>
                   <th class="num">群/社</th>
                   <th class="center">餘數</th>
+                  <th>手上 / 已寄</th>
                   <th>貨源進度追蹤</th>
                 </tr>
               </thead>
               <tbody>
-                ${filtered.length === 0 ? `<tr><td colspan="7" class="empty-state">找不到符合條件的通路</td></tr>` : filtered.map((st) => {
+                ${filtered.length === 0 ? `<tr><td colspan="8" class="empty-state">找不到符合條件的通路</td></tr>` : filtered.map((st) => {
                   const isDone = st.socStatus === "已發貨完畢" && (st.grpStatus === "已發貨完畢" || st.grpStatus === "-");
                   const remCls = st.remaining === null ? "rem-zero" : st.remaining < 0 ? "rem-neg" : st.remaining === 0 ? "rem-zero" : "rem-pos";
+                  const hs = formatHandSummary(st);
                   return `
                     <tr class="clickable ${isDone ? "faded" : ""}" data-open-item="${esc(st.item.name)}">
                       <td>
@@ -1832,6 +1853,7 @@
                       <td class="num">${st.totalSupply || "-"} / <b>${st.arrived || "-"}</b></td>
                       <td class="num">${st.grpQty || "-"} / ${st.socQty || "-"}</td>
                       <td class="center ${remCls}">${st.remaining === null ? "-" : st.remaining}</td>
+                      <td class="tabular" style="font-size:12px;color:var(--ink-secondary);white-space:nowrap;">${hs ? esc(hs) : `<span class="badge-dash">-</span>`}</td>
                       <td style="font-size:12px;color:var(--ink-secondary);max-width:260px;">
                         ${st.supplySummary === "全到" ? `<span style="color:var(--mint-fg);font-weight:700;">全到</span>` : esc(st.supplySummary)}
                       </td>
@@ -1890,6 +1912,10 @@
                 <span>社 <b>${st.socQty}</b></span>
                 <span>餘 <b class="${remCls}">${st.remaining ?? "-"}</b></span>
               </div>
+              ${(() => {
+                const hs = formatHandSummary(st);
+                return hs ? `<div class="field-hint tabular" style="font-weight:600;color:var(--ink-secondary);">${esc(hs)}</div>` : "";
+              })()}
               ${st.supplySummary ? `<div style="font-size:12px;color:var(--ink-secondary);">${st.supplySummary === "全到" ? `<span style="color:var(--mint-fg);font-weight:700;">全到</span>` : esc(st.supplySummary)}</div>` : ""}
             </div>
           `;
@@ -2524,7 +2550,7 @@
       <div class="auth-gate-wrap">
         <div class="auth-gate-card">
           <div class="auth-gate-head">
-            <div class="auth-gate-icon"><img src="./icon.png?v=29" alt="小哈比車車" /></div>
+            <div class="auth-gate-icon"><img src="./icon.png?v=30" alt="小哈比車車" /></div>
             <h1 class="auth-gate-title">小哈比車車</h1>
             <p class="auth-gate-sub">私人拼車後台</p>
           </div>
